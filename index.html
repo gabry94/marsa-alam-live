@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Marsa Alam 2026 · in diretta</title>
+<meta name="theme-color" content="#04202a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Marsa Alam">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{color-scheme:dark;--bg:#04202a;--bg2:#06303c;--card:#0a3a47;--card2:#0e4a58;--ink:#eefaf8;--mute:#9fc9c8;--line:#1a5966;--turq:#2fd6c9;--coral:#ff6b4a;--sand:#f6dca9;--sun:#ffc46b;--safe-b:env(safe-area-inset-bottom,0px);--safe-t:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif}
+h1,h2,h3,.disp{font-family:Unbounded,Inter,sans-serif;letter-spacing:-.01em;margin:0}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+input,textarea,select{font:inherit;color:var(--ink);background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:11px 13px;width:100%;outline:none}
+input:focus,textarea:focus{border-color:var(--turq)}
+a{color:var(--turq)}
+.hidden{display:none!important}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:12px 18px;border-radius:999px;background:var(--turq);color:#032026;font-weight:700}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn.small{padding:8px 13px;font-size:13px}
+.mute{color:var(--mute)}
+.small{font-size:13px}
+
+/* schermate */
+.screen{position:fixed;inset:0;display:flex;flex-direction:column}
+#gate{align-items:center;justify-content:center;text-align:center;padding:28px;background:radial-gradient(120% 80% at 50% 0%,#0d6e83 0%,#05384a 45%,var(--bg) 100%)}
+#gate .logo{font-size:54px;margin-bottom:6px}
+#gate h1{font-size:28px;line-height:1.1}
+#gate p{max-width:340px;margin:12px auto 22px}
+.gbtn{background:#fff;color:#1f1f1f;font-weight:600}
+.gbtn svg{width:18px;height:18px}
+
+header.top{padding:calc(10px + var(--safe-t)) 16px 10px;display:flex;align-items:center;gap:10px;background:linear-gradient(180deg,var(--bg2),var(--bg));border-bottom:1px solid var(--line);z-index:5}
+header.top h1{font-size:16px;flex:1}
+header.top .who{font-size:12px;color:var(--mute);text-align:right}
+main{flex:1;position:relative;overflow:hidden}
+.pane{position:absolute;inset:0;overflow:auto;-webkit-overflow-scrolling:touch}
+nav.tabs{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line);background:var(--bg2);padding-bottom:var(--safe-b)}
+nav.tabs button{padding:9px 0 8px;font-size:11px;color:var(--mute);display:flex;flex-direction:column;align-items:center;gap:2px;position:relative}
+nav.tabs button .ic{font-size:20px;line-height:1}
+nav.tabs button.on{color:var(--turq)}
+nav.tabs .dot{position:absolute;top:6px;left:calc(50% + 8px);width:8px;height:8px;border-radius:50%;background:var(--coral)}
+
+/* mappa */
+#map{position:absolute;inset:0;background:#0b3440}
+.leaflet-container{font:inherit}
+.who-pin{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font:800 16px Unbounded,sans-serif;color:#032026;border:3px solid #fff;box-shadow:0 4px 14px rgba(0,0,0,.45)}
+.who-pin.G{background:var(--turq)} .who-pin.A{background:var(--sun)}
+.who-pin.paused{filter:grayscale(1);opacity:.7}
+.loccards{position:absolute;left:10px;right:10px;bottom:10px;display:flex;flex-direction:column;gap:8px;z-index:500}
+.loccard{background:rgba(6,48,60,.94);border:1px solid var(--line);border-radius:16px;padding:10px 12px;display:flex;align-items:center;gap:10px;backdrop-filter:blur(8px)}
+.loccard .av{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font:800 14px Unbounded;color:#032026;flex:none}
+.loccard .t{flex:1;min-width:0}
+.loccard b{display:block}
+.loccard .go{font-size:13px;color:var(--turq)}
+.empty{padding:40px 24px;text-align:center;color:var(--mute)}
+
+/* feed */
+.feed{padding:12px 12px 24px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media (min-width:720px){.feed{grid-template-columns:repeat(3,minmax(0,1fr));max-width:980px;margin:0 auto}}
+.tile{position:relative;border-radius:16px;overflow:hidden;background:var(--card);aspect-ratio:1;border:1px solid var(--line)}
+.tile img{width:100%;height:100%;object-fit:cover;display:block}
+.tile .badge{position:absolute;top:8px;left:8px;background:rgba(0,0,0,.55);border-radius:999px;padding:2px 8px;font-size:12px}
+.tile .meta{position:absolute;left:0;right:0;bottom:0;padding:22px 9px 7px;background:linear-gradient(transparent,rgba(0,0,0,.75));font-size:12px;display:flex;gap:8px;align-items:center}
+.tile .meta .by{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dayhead{grid-column:1/-1;font:600 13px Unbounded;color:var(--sand);margin-top:8px}
+
+/* viewer */
+#viewer{position:fixed;inset:0;background:#000;z-index:1000;display:flex;flex-direction:column}
+#viewer .bar{display:flex;align-items:center;gap:10px;padding:calc(10px + var(--safe-t)) 12px 10px;background:#000}
+#viewer .bar .x{font-size:26px;width:40px}
+#viewer .media{flex:none;display:grid;place-items:center;background:#000;min-height:40vh;max-height:62vh;position:relative}
+#viewer .media img,#viewer .media video{max-width:100%;max-height:62vh;display:block}
+#viewer .media .load{color:var(--mute);font-size:14px;padding:40px}
+#viewer .info{flex:1;overflow:auto;background:var(--bg);border-radius:18px 18px 0 0;padding:14px 14px 0}
+#viewer .actions{display:flex;gap:10px;align-items:center;margin-bottom:8px}
+.like{font-size:15px;padding:7px 12px;border-radius:999px;border:1px solid var(--line)}
+.like.on{background:rgba(255,107,74,.15);border-color:var(--coral);color:var(--coral)}
+.cmts{display:flex;flex-direction:column;gap:8px;padding:6px 0 14px}
+.cmt{background:var(--card);border-radius:14px;padding:8px 11px}
+.cmt .h{font-size:12px;color:var(--mute);display:flex;gap:8px}
+.cmt .h .del{margin-left:auto;color:var(--coral)}
+.composer{position:sticky;bottom:0;background:var(--bg);padding:8px 0 calc(10px + var(--safe-b));display:flex;gap:8px}
+.composer input{border-radius:999px}
+.composer button{flex:none}
+
+/* chat */
+#pane-chat{display:flex;flex-direction:column}
+.msgs{flex:1;overflow:auto;padding:14px 12px;display:flex;flex-direction:column;gap:6px}
+.msg{max-width:82%;align-self:flex-start;background:var(--card);border-radius:16px 16px 16px 4px;padding:7px 11px}
+.msg.me{align-self:flex-end;background:#0f6b6f;border-radius:16px 16px 4px 16px}
+.msg .n{font-size:11px;color:var(--sand);font-weight:600}
+.msg .tm{font-size:10px;color:var(--mute);text-align:right}
+.msg.sel{outline:2px solid var(--coral)}
+.chatbar{padding:8px 10px calc(8px + var(--safe-b));display:flex;gap:8px;border-top:1px solid var(--line);background:var(--bg2)}
+.chatbar input{border-radius:999px}
+
+/* impostazioni */
+.sect{max-width:620px;margin:0 auto;padding:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:12px}
+.card h3{font-size:15px;margin-bottom:8px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px}
+.seg button{padding:10px 4px;border-radius:12px;border:1px solid var(--line);font-size:13px}
+.seg button.on{background:var(--turq);color:#032026;border-color:var(--turq);font-weight:700}
+ol.guide{padding-left:20px;margin:8px 0 0}
+ol.guide li{margin:4px 0}
+.toast{position:fixed;left:50%;bottom:calc(80px + var(--safe-b));transform:translateX(-50%);background:var(--sand);color:#2a1c06;padding:9px 16px;border-radius:999px;font-weight:600;z-index:2000;box-shadow:0 6px 20px rgba(0,0,0,.4);max-width:90vw;text-align:center}
+</style>
+</head>
+<body>
+
+<!-- Accesso -->
+<section id="gate" class="screen">
+  <div class="logo">🐢</div>
+  <h1>Marsa Alam<br>in diretta</h1>
+  <p class="mute" id="gate-msg">Segui il viaggio di Gabriele e Alessia: dove sono, le foto, i video e la chat.</p>
+  <button class="btn gbtn" id="login"><svg viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>Accedi con Google</button>
+  <button class="btn ghost small hidden" id="logout-gate" style="margin-top:12px">Usa un altro account</button>
+</section>
+
+<!-- App -->
+<section id="app" class="screen hidden">
+  <header class="top">
+    <h1>🐢 Marsa Alam 2026</h1>
+    <div class="who" id="me-name"></div>
+  </header>
+  <main>
+    <div class="pane" id="pane-map"><div id="map"></div><div class="loccards" id="loccards"></div></div>
+    <div class="pane hidden" id="pane-feed"><div class="feed" id="feed"></div></div>
+    <div class="pane hidden" id="pane-chat"><div class="msgs" id="msgs"></div>
+      <form class="chatbar" id="chatform"><input id="chatin" maxlength="2000" placeholder="Scrivi a tutti…" autocomplete="off"><button class="btn small">Invia</button></form></div>
+    <div class="pane hidden" id="pane-set"><div class="sect" id="settings"></div></div>
+  </main>
+  <nav class="tabs" id="tabs">
+    <button data-t="map" class="on"><span class="ic">📍</span>Dove sono</button>
+    <button data-t="feed"><span class="ic">📸</span>Foto<span class="dot hidden" id="dot-feed"></span></button>
+    <button data-t="chat"><span class="ic">💬</span>Chat<span class="dot hidden" id="dot-chat"></span></button>
+    <button data-t="set"><span class="ic">🔔</span>Avvisi</button>
+  </nav>
+</section>
+
+<!-- Visore foto/video -->
+<section id="viewer" class="hidden">
+  <div class="bar"><button class="x" id="v-close">✕</button><div style="flex:1"><b id="v-by"></b><div class="small mute" id="v-when"></div></div><button class="btn ghost small hidden" id="v-yt">Apri</button></div>
+  <div class="media" id="v-media"></div>
+  <div class="info">
+    <div id="v-cap" style="margin-bottom:8px"></div>
+    <div class="actions"><button class="like" id="v-like">♡ 0</button><span class="small mute" id="v-ccount"></span></div>
+    <div class="cmts" id="v-cmts"></div>
+    <form class="composer" id="v-form"><input id="v-in" maxlength="1000" placeholder="Scrivi un commento…" autocomplete="off"><button class="btn small">Invia</button></form>
+  </div>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+import { initializeFirestore, persistentLocalCache, doc, getDoc, setDoc, deleteDoc, addDoc, updateDoc, collection, query, orderBy, limit, onSnapshot, getDocs, deleteField, FieldPath } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import { getMessaging, getToken, onMessage, isSupported } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging.js';
+
+const CFG = {"apiKey":"AIzaSyDADSLyWEKacqG9ZOBFhqSiLKVQNh4g3Iw","authDomain":"travel-with-family-and-friends.firebaseapp.com","projectId":"travel-with-family-and-friends","storageBucket":"travel-with-family-and-friends.firebasestorage.app","messagingSenderId":"608137274712","appId":"1:608137274712:web:8ce0b0326fbe2a40a4712d"};
+const VAPID = 'BJRyoIswgKeMOQtg4avFK6Q3wU3C6nAoN1U_zulBTNfmGGzkHT0flv8ykeKgT9WrQAgF4puZEjWOklT77ToG174';
+
+const app = initializeApp(CFG);
+const auth = getAuth(app);
+let db;
+try { db = initializeFirestore(app, { localCache: persistentLocalCache() }); } catch { db = initializeFirestore(app, {}); }
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const toast = (t, ms = 2600) => { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), ms); };
+const ls = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+
+function ago(t) {
+  const s = Math.max(0, (Date.now() - t) / 1000);
+  if (s < 60) return 'adesso';
+  if (s < 3600) return `${Math.round(s / 60)} min fa`;
+  if (s < 86400) return `${Math.round(s / 3600)} h fa`;
+  return new Date(t).toLocaleDateString('it-IT', { day: 'numeric', month: 'short' }) + ' ' + new Date(t).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+}
+const hm = t => new Date(t).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+const dayLabel = t => new Date(t).toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' });
+
+let me = null, isTraveler = false, travelers = {}, unsubs = [];
+
+// ---------- accesso ----------
+const provider = new GoogleAuthProvider();
+provider.setCustomParameters({ prompt: 'select_account' });
+$('#login').onclick = async () => {
+  try { await signInWithPopup(auth, provider); }
+  catch (e) {
+    if (/popup-blocked|operation-not-supported|popup-closed-by-browser/.test(e.code || '')) return signInWithRedirect(auth, provider);
+    if (e.code !== 'auth/popup-closed-by-user' && e.code !== 'auth/cancelled-popup-request') toast('Accesso non riuscito: ' + (e.code || e.message));
+  }
+};
+$('#logout-gate').onclick = () => signOut(auth);
+getRedirectResult(auth).catch(() => {});
+
+onAuthStateChanged(auth, async user => {
+  unsubs.forEach(u => u()); unsubs = [];
+  if (!user) { me = null; showGate(); return; }
+  me = user;
+  const email = (user.email || '').toLowerCase();
+  try {
+    const t = await getDoc(doc(db, 'travelers', user.uid)).catch(() => null);
+    isTraveler = !!(t && t.exists());
+    if (!isTraveler) {
+      const v = await getDoc(doc(db, 'viewers', email));
+      if (!v.exists()) throw new Error('not-listed');
+    }
+  } catch (e) {
+    showGate(`Sei entrato come <b>${esc(email)}</b>, ma questo indirizzo non è nella lista degli amici. Chiedi a Gabriele di aggiungerlo, poi riapri la pagina.`);
+    $('#logout-gate').classList.remove('hidden');
+    return;
+  }
+  startApp();
+});
+
+function showGate(msg) {
+  $('#app').classList.add('hidden'); $('#gate').classList.remove('hidden');
+  if (msg) $('#gate-msg').innerHTML = msg;
+  $('#login').classList.toggle('hidden', !!msg);
+  if (!msg) $('#logout-gate').classList.add('hidden');
+}
+
+function startApp() {
+  $('#gate').classList.add('hidden'); $('#app').classList.remove('hidden');
+  $('#me-name').innerHTML = `${esc(me.displayName || me.email)}<br><span class="mute">${isTraveler ? 'viaggiatore' : 'osservatore'}</span>`;
+  unsubs.push(onSnapshot(collection(db, 'travelers'), s => { travelers = {}; s.forEach(d => travelers[d.id] = d.data()); renderLoc(); }));
+  initMap(); watchLoc(); watchFeed(); watchChat(); renderSettings();
+  go(location.hash.slice(1) || ls.get('ma-tab', 'map'));
+}
+
+// ---------- tab ----------
+function go(t) {
+  if (!['map', 'feed', 'chat', 'set'].includes(t)) t = 'map';
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+  document.querySelectorAll('main .pane').forEach(p => p.classList.toggle('hidden', p.id !== 'pane-' + t));
+  ls.set('ma-tab', t); history.replaceState(null, '', '#' + t);
+  if (t === 'map' && map) setTimeout(() => map.invalidateSize(), 50);
+  if (t === 'feed') { ls.set('seen-feed', Date.now()); $('#dot-feed').classList.add('hidden'); }
+  if (t === 'chat') { ls.set('seen-chat', Date.now()); $('#dot-chat').classList.add('hidden'); const m = $('#msgs'); m.scrollTop = m.scrollHeight; }
+}
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => go(b.dataset.t));
+const curTab = () => ls.get('ma-tab', 'map');
+
+// ---------- mappa ----------
+let map, markers = {}, locs = {}, fitted = false;
+function initMap() {
+  if (map) return;
+  map = L.map('map', { zoomControl: false, attributionControl: true }).setView([25.3, 34.75], 9);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
+  L.control.zoom({ position: 'topright' }).addTo(map);
+}
+function watchLoc() {
+  unsubs.push(onSnapshot(collection(db, 'loc'), s => { locs = {}; s.forEach(d => locs[d.id] = d.data()); renderLoc(); },
+    e => console.warn('loc', e)));
+  const iv = setInterval(renderLoc, 60000); unsubs.push(() => clearInterval(iv));
+}
+function initials(l, id) { return (l.who || (travelers[id] && travelers[id].who) || (l.name || '?')[0] || '?').toUpperCase(); }
+function renderLoc() {
+  if (!map) return;
+  const ids = Object.keys(locs);
+  Object.keys(markers).forEach(id => { if (!locs[id]) { map.removeLayer(markers[id]); delete markers[id]; } });
+  const cards = [];
+  ids.forEach(id => {
+    const l = locs[id]; if (typeof l.lat !== 'number') return;
+    const w = initials(l, id), paused = !!l.paused;
+    const icon = L.divIcon({ className: '', html: `<div class="who-pin ${w} ${paused ? 'paused' : ''}">${w}</div>`, iconSize: [42, 42], iconAnchor: [21, 21] });
+    if (!markers[id]) markers[id] = L.marker([l.lat, l.lng], { icon }).addTo(map);
+    else { markers[id].setLatLng([l.lat, l.lng]); markers[id].setIcon(icon); }
+    markers[id].bindPopup(`<b>${esc(l.name)}</b><br>${paused ? 'Posizione in pausa' : 'Aggiornata ' + ago(l.t)}`);
+    cards.push(`<div class="loccard"><div class="av" style="background:${w === 'A' ? 'var(--sun)' : 'var(--turq)'}">${w}</div>
+      <div class="t"><b>${esc(l.name || 'Viaggiatore')}</b><span class="small mute">${paused ? '⏸ ha messo in pausa la posizione · ultima ' + ago(l.t) : 'aggiornata ' + ago(l.t) + (l.acc ? ` · ±${Math.round(l.acc)} m` : '')}</span></div>
+      <button class="go" data-id="${id}">Vedi</button></div>`);
+  });
+  $('#loccards').innerHTML = cards.length ? cards.join('') : `<div class="loccard"><div class="t"><b>Ancora nessuna posizione</b><span class="small mute">Apparirà quando partono (22 dicembre).</span></div></div>`;
+  $('#loccards').querySelectorAll('.go').forEach(b => b.onclick = () => { const l = locs[b.dataset.id]; map.setView([l.lat, l.lng], 15); markers[b.dataset.id].openPopup(); });
+  const pts = ids.filter(id => typeof locs[id].lat === 'number').map(id => [locs[id].lat, locs[id].lng]);
+  if (pts.length && !fitted) { fitted = true; pts.length === 1 ? map.setView(pts[0], 13) : map.fitBounds(pts, { padding: [60, 60], maxZoom: 15 }); }
+}
+
+// ---------- foto e video ----------
+let posts = [];
+function watchFeed() {
+  unsubs.push(onSnapshot(query(collection(db, 'posts'), orderBy('t', 'desc'), limit(120)), s => {
+    posts = s.docs.map(d => ({ id: d.id, ...d.data() }));
+    renderFeed();
+    const last = posts[0] && posts[0].t || 0;
+    if (curTab() !== 'feed' && last > ls.get('seen-feed', 0) && posts[0].by !== me.uid) $('#dot-feed').classList.remove('hidden');
+    if (openPost) { const p = posts.find(x => x.id === openPost.id); if (p) { openPost = p; renderLike(); } else closeViewer(); }
+  }, e => console.warn('posts', e)));
+}
+function renderFeed() {
+  if (!posts.length) { $('#feed').innerHTML = `<div class="empty" style="grid-column:1/-1">📷<br>Qui arriveranno foto e video del viaggio.</div>`; return; }
+  let html = '', lastDay = '';
+  posts.forEach(p => {
+    const d = dayLabel(p.t);
+    if (d !== lastDay) { html += `<div class="dayhead">${esc(d)}</div>`; lastDay = d; }
+    const likes = Object.keys(p.likes || {}).length;
+    const badge = p.type === 'video' ? `▶ ${p.dur ? Math.round(p.dur) + 's' : 'video'}` : p.type === 'yt' ? '▶ YouTube' : '';
+    html += `<button class="tile" data-id="${p.id}">${p.thumb ? `<img loading="lazy" src="${esc(p.thumb)}" alt="">` : ''}
+      ${badge ? `<span class="badge">${badge}</span>` : ''}
+      <div class="meta"><span class="by">${esc(p.name)}${p.caption ? ' · ' + esc(p.caption) : ''}</span>${likes ? `♥ ${likes}` : ''}</div></button>`;
+  });
+  $('#feed').innerHTML = html;
+  $('#feed').querySelectorAll('.tile').forEach(b => b.onclick = () => openViewer(posts.find(p => p.id === b.dataset.id)));
+}
+
+// cache locale dei file completi (IndexedDB)
+const idb = new Promise(res => { const r = indexedDB.open('ma-live', 1); r.onupgradeneeded = () => r.result.createObjectStore('media'); r.onsuccess = () => res(r.result); r.onerror = () => res(null); });
+async function cacheGet(k) { const d = await idb; if (!d) return null; return new Promise(r => { const q = d.transaction('media').objectStore('media').get(k); q.onsuccess = () => r(q.result || null); q.onerror = () => r(null); }); }
+async function cachePut(k, v) { const d = await idb; if (!d) return; try { d.transaction('media', 'readwrite').objectStore('media').put(v, k); } catch {} }
+
+async function loadMedia(p) {
+  const key = p.id + ':' + (p.parts || 0);
+  let blob = await cacheGet(key);
+  if (!blob) {
+    const s = await getDocs(query(collection(db, 'posts', p.id, 'parts'), orderBy('i')));
+    const b64 = s.docs.map(d => d.data().d).join('');
+    const bin = atob(b64); const u8 = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    blob = new Blob([u8], { type: p.mime || (p.type === 'video' ? 'video/mp4' : 'image/jpeg') });
+    cachePut(key, blob);
+  }
+  return URL.createObjectURL(blob);
+}
+
+let openPost = null, cmtUnsub = null, mediaURL = null;
+async function openViewer(p) {
+  if (!p) return;
+  openPost = p;
+  $('#viewer').classList.remove('hidden');
+  $('#v-by').textContent = p.name || '';
+  $('#v-when').textContent = dayLabel(p.t) + ' · ' + hm(p.t);
+  $('#v-cap').textContent = p.caption || '';
+  $('#v-yt').classList.toggle('hidden', p.type !== 'yt');
+  $('#v-yt').onclick = () => window.open(p.yt, '_blank');
+  renderLike();
+  const m = $('#v-media');
+  m.innerHTML = p.thumb ? `<img src="${esc(p.thumb)}" alt="" style="filter:blur(6px);opacity:.6"><div class="load" style="position:absolute">Carico…</div>` : '<div class="load">Carico…</div>';
+  if (p.type === 'yt') {
+    const id = (p.yt || '').match(/(?:v=|youtu\.be\/|shorts\/)([\w-]{6,})/);
+    m.innerHTML = id ? `<iframe style="width:100%;aspect-ratio:9/16;max-height:62vh;border:0" src="https://www.youtube-nocookie.com/embed/${id[1]}" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>` : `<a href="${esc(p.yt)}" target="_blank">Apri il video</a>`;
+  } else if (p.parts) {
+    try {
+      const url = await loadMedia(p);
+      if (openPost !== p) { URL.revokeObjectURL(url); return; }
+      if (mediaURL) URL.revokeObjectURL(mediaURL); mediaURL = url;
+      m.innerHTML = p.type === 'video' ? `<video src="${url}" controls playsinline autoplay></video>` : `<img src="${url}" alt="">`;
+    } catch (e) { m.innerHTML = '<div class="load">Non riesco a caricare il file. Riprova tra poco.</div>'; console.warn(e); }
+  }
+  if (cmtUnsub) cmtUnsub();
+  cmtUnsub = onSnapshot(query(collection(db, 'posts', p.id, 'comments'), orderBy('t')), s => {
+    const cs = s.docs.map(d => ({ id: d.id, ...d.data() }));
+    $('#v-ccount').textContent = cs.length ? `${cs.length} ${cs.length === 1 ? 'commento' : 'commenti'}` : 'Nessun commento';
+    $('#v-cmts').innerHTML = cs.map(c => `<div class="cmt"><div class="h"><b>${esc(c.name)}</b><span>${ago(c.t)}</span>${(c.uid === me.uid || isTraveler) ? `<button class="del" data-id="${c.id}">Elimina</button>` : ''}</div>${esc(c.text)}</div>`).join('');
+    $('#v-cmts').querySelectorAll('.del').forEach(b => b.onclick = async () => { if (confirmInline(b)) await deleteDoc(doc(db, 'posts', p.id, 'comments', b.dataset.id)).catch(() => toast('Non riesco a eliminarlo')); });
+  });
+  history.pushState({ v: 1 }, '');
+}
+function confirmInline(b) { if (b.dataset.sure) return true; b.dataset.sure = 1; b.textContent = 'Sicuro?'; setTimeout(() => { delete b.dataset.sure; b.textContent = 'Elimina'; }, 3000); return false; }
+function renderLike() {
+  const p = openPost; if (!p) return;
+  const l = p.likes || {}, n = Object.keys(l).length, mine = !!l[me.uid];
+  const b = $('#v-like'); b.textContent = `${mine ? '♥' : '♡'} ${n}`; b.classList.toggle('on', mine);
+  const names = Object.values(l).filter(x => typeof x === 'string');
+  b.title = names.join(', ');
+}
+$('#v-like').onclick = async () => {
+  const p = openPost; if (!p) return;
+  const mine = !!(p.likes || {})[me.uid];
+  try { await updateDoc(doc(db, 'posts', p.id), { ['likes.' + me.uid]: mine ? deleteField() : (me.displayName || me.email || 'Amico') }); }
+  catch (e) { toast('Non riesco a mettere il mi piace'); console.warn(e); }
+};
+$('#v-form').onsubmit = async e => {
+  e.preventDefault(); const t = $('#v-in').value.trim(); if (!t || !openPost) return;
+  $('#v-in').value = '';
+  try { await addDoc(collection(db, 'posts', openPost.id, 'comments'), { uid: me.uid, name: me.displayName || me.email, text: t, t: Date.now() }); }
+  catch (err) { $('#v-in').value = t; toast('Commento non inviato'); }
+};
+function closeViewer() {
+  $('#viewer').classList.add('hidden'); openPost = null;
+  if (cmtUnsub) { cmtUnsub(); cmtUnsub = null; }
+  const v = $('#v-media video'); if (v) v.pause();
+  $('#v-media').innerHTML = '';
+  if (mediaURL) { URL.revokeObjectURL(mediaURL); mediaURL = null; }
+}
+$('#v-close').onclick = () => history.back();
+addEventListener('popstate', () => { if (openPost) closeViewer(); });
+
+// ---------- chat ----------
+let chat = [];
+function watchChat() {
+  unsubs.push(onSnapshot(query(collection(db, 'chat'), orderBy('t', 'desc'), limit(300)), s => {
+    const box = $('#msgs'); const atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+    chat = s.docs.map(d => ({ id: d.id, ...d.data() })).reverse();
+    let html = '', lastDay = '';
+    chat.forEach(m => {
+      const d = dayLabel(m.t);
+      if (d !== lastDay) { html += `<div class="small mute" style="text-align:center;margin:8px 0">${esc(d)}</div>`; lastDay = d; }
+      const mine = m.uid === me.uid;
+      html += `<div class="msg ${mine ? 'me' : ''}" data-id="${m.id}" data-del="${mine || isTraveler ? 1 : ''}">${mine ? '' : `<div class="n">${esc(m.name)}</div>`}${esc(m.text)}<div class="tm">${hm(m.t)}</div></div>`;
+    });
+    box.innerHTML = html || '<div class="empty">Nessun messaggio. Scrivi tu il primo! 👋</div>';
+    if (atEnd || curTab() === 'chat') box.scrollTop = box.scrollHeight;
+    const last = chat[chat.length - 1];
+    if (curTab() !== 'chat' && last && last.uid !== me.uid && last.t > ls.get('seen-chat', 0)) $('#dot-chat').classList.remove('hidden');
+  }, e => console.warn('chat', e)));
+}
+$('#chatform').onsubmit = async e => {
+  e.preventDefault(); const t = $('#chatin').value.trim(); if (!t) return;
+  $('#chatin').value = '';
+  try { await addDoc(collection(db, 'chat'), { uid: me.uid, name: me.displayName || me.email, text: t, t: Date.now() }); }
+  catch { $('#chatin').value = t; toast('Messaggio non inviato'); }
+};
+// tieni premuto per eliminare
+let pressT;
+$('#msgs').addEventListener('pointerdown', e => {
+  const m = e.target.closest('.msg'); if (!m || !m.dataset.del) return;
+  pressT = setTimeout(async () => {
+    m.classList.add('sel');
+    setTimeout(async () => {
+      if (window.confirm('Eliminare questo messaggio?')) await deleteDoc(doc(db, 'chat', m.dataset.id)).catch(() => toast('Non riesco a eliminarlo'));
+      m.classList.remove('sel');
+    }, 30);
+  }, 600);
+});
+['pointerup', 'pointerleave', 'pointercancel', 'scroll'].forEach(ev => $('#msgs').addEventListener(ev, () => clearTimeout(pressT), true));
+
+// ---------- notifiche ----------
+let msgSupported = null;
+async function renderSettings() {
+  if (msgSupported === null) msgSupported = await isSupported().catch(() => false);
+  const tok = await getDoc(doc(db, 'tokens', me.uid)).catch(() => null);
+  const data = tok && tok.exists() ? tok.data() : {};
+  const pref = data.pref || 'all';
+  const myTok = ls.get('fcm-token', null);
+  const active = !!(myTok && data.list && data.list[myTok]) && Notification.permission === 'granted';
+  let html = `<div class="card"><h3>🔔 Notifiche su questo dispositivo</h3>`;
+  if (isIOS && !standalone) {
+    html += `<p class="small">Su iPhone le notifiche funzionano solo se apri la pagina dalla schermata Home (serve iOS 16.4 o successivo):</p>
+      <ol class="guide small"><li>In Safari tocca <b>Condividi</b> <span style="font-size:16px">⎋</span> in basso.</li><li>Scegli <b>Aggiungi alla schermata Home</b>, poi <b>Aggiungi</b>.</li><li>Apri <b>Marsa Alam</b> dalla Home, accedi di nuovo con Google e torna qui.</li></ol>`;
+  } else if (!msgSupported || !('Notification' in window)) {
+    html += `<p class="small mute">Questo browser non supporta le notifiche. Su Android usa Chrome; su iPhone aggiungi la pagina alla Home.</p>`;
+  } else if (Notification.permission === 'denied') {
+    html += `<p class="small">Le notifiche sono bloccate per questo sito. Riattivale dalle impostazioni del browser, poi ricarica la pagina.</p>`;
+  } else if (active) {
+    html += `<p class="small">✅ Attive. Arrivano con 5–15 minuti di ritardo, mai per la posizione.</p><button class="btn ghost small" id="n-off">Disattiva su questo dispositivo</button>`;
+  } else {
+    html += `<p class="small mute">Ti avvisiamo quando arrivano foto, video, commenti o messaggi (con 5–15 minuti di ritardo).</p><button class="btn" id="n-on">Attiva le notifiche</button>`;
+  }
+  html += `<div style="margin-top:14px" class="small mute">Cosa vuoi ricevere</div>
+    <div class="seg" id="n-pref"><button data-p="all">Tutto</button><button data-p="media">Solo foto e video</button><button data-p="none">Niente</button></div></div>`;
+  html += `<div class="card"><h3>👤 Account</h3><p class="small mute">${esc(me.email)}</p><button class="btn ghost small" id="logout">Esci</button></div>
+    <div class="card small mute">La posizione mostra solo l'ultimo punto e viene cancellata dopo il rientro (29/12). Foto e commenti restano fino al 31 gennaio.</div>`;
+  $('#settings').innerHTML = html;
+  $('#n-pref').querySelectorAll('button').forEach(b => {
+    b.classList.toggle('on', b.dataset.p === pref);
+    b.onclick = async () => { await setDoc(doc(db, 'tokens', me.uid), { pref: b.dataset.p, name: me.displayName || '', email: me.email || '' }, { merge: true }); renderSettings(); };
+  });
+  const on = $('#n-on'); if (on) on.onclick = enablePush;
+  const off = $('#n-off'); if (off) off.onclick = async () => {
+    await updateDoc(doc(db, 'tokens', me.uid), new FieldPath('list', myTok), deleteField()).catch(() => {});
+    ls.set('fcm-token', null); renderSettings(); toast('Notifiche disattivate su questo dispositivo');
+  };
+  $('#logout').onclick = () => signOut(auth);
+}
+async function enablePush() {
+  try {
+    const perm = await Notification.requestPermission();
+    if (perm !== 'granted') { renderSettings(); return; }
+    const reg = await navigator.serviceWorker.register('firebase-messaging-sw.js');
+    await navigator.serviceWorker.ready;
+    const token = await getToken(getMessaging(app), { vapidKey: VAPID, serviceWorkerRegistration: reg });
+    if (!token) throw new Error('nessun token');
+    const old = ls.get('fcm-token', null);
+    const ref = doc(db, 'tokens', me.uid);
+    await setDoc(ref, { name: me.displayName || '', email: me.email || '' }, { merge: true });
+    if (old && old !== token) await updateDoc(ref, new FieldPath('list', old), deleteField()).catch(() => {});
+    await updateDoc(ref, new FieldPath('list', token), Date.now());
+    ls.set('fcm-token', token);
+    toast('Notifiche attive ✅'); renderSettings();
+  } catch (e) { console.warn(e); toast('Non riesco ad attivarle: ' + (e.code || e.message)); }
+}
+if ('serviceWorker' in navigator && Notification?.permission === 'granted') {
+  isSupported().then(ok => { if (ok) onMessage(getMessaging(app), p => { const d = p.data || {}; toast(`${d.title || ''}${d.body ? ': ' + d.body : ''}`, 4000); }); }).catch(() => {});
+}
+</script>
+</body>
+</html>
