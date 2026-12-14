@@ -1,0 +1,68 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function uid() { return request.auth.uid; }
+    function traveler() { return signedIn() && exists(/databases/$(database)/documents/travelers/$(uid())); }
+    function viewer() {
+      return signedIn() && request.auth.token.email != null && request.auth.token.email_verified == true
+        && exists(/databases/$(database)/documents/viewers/$(request.auth.token.email.lower()));
+    }
+    function member() { return traveler() || viewer(); }
+    function onlyChanged(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
+
+    // Gabriele e Alessia: documenti creati solo dalla console
+    match /travelers/{id} { allow read: if member(); allow write: if false; }
+
+    // Lista degli amici autorizzati (id = email in minuscolo)
+    match /viewers/{email} {
+      allow read: if traveler() || (viewer() && email == request.auth.token.email.lower());
+      allow create, update, delete: if traveler();
+    }
+
+    // Ultima posizione di ciascun viaggiatore
+    match /loc/{who} {
+      allow read: if member();
+      allow write: if traveler() && who == uid();
+    }
+
+    // Foto e video
+    match /posts/{id} {
+      allow read: if member();
+      allow create: if traveler() && request.resource.data.by == uid();
+      allow delete: if traveler();
+      allow update: if traveler()
+        || (member() && onlyChanged(['likes'])
+            && request.resource.data.likes.diff(resource.data.get('likes', {})).affectedKeys().hasOnly([uid()]));
+      match /parts/{n} {
+        allow read: if member();
+        allow write: if traveler();
+      }
+      match /comments/{c} {
+        allow read: if member();
+        allow create: if member() && request.resource.data.uid == uid()
+          && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 1000;
+        allow delete: if traveler() || (member() && resource.data.uid == uid());
+      }
+    }
+
+    // Lettura di tutti i commenti insieme (notifiche nell'app dei viaggiatori)
+    match /{path=**}/comments/{c} { allow read: if member(); }
+
+    // Chat di gruppo
+    match /chat/{id} {
+      allow read: if member();
+      allow create: if member() && request.resource.data.uid == uid()
+        && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 2000;
+      allow delete: if traveler() || (member() && resource.data.uid == uid());
+    }
+
+    // Token per le notifiche e preferenze: ognuno vede e scrive solo il proprio
+    match /tokens/{who} {
+      allow read, write: if member() && who == uid();
+    }
+
+    // Tutto il resto: chiuso (il job delle notifiche usa il service account, che non passa da qui)
+    match /{document=**} { allow read, write: if false; }
+  }
+}
