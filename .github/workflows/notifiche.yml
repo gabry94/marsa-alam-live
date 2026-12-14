@@ -1,0 +1,43 @@
+name: notifiche
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Solo prova (non manda niente)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: notifiche
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/608137274712/locations/global/workloadIdentityPools/github/providers/github-actions
+          service_account: notifier@travel-with-family-and-friends.iam.gserviceaccount.com
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/datastore,https://www.googleapis.com/auth/firebase.messaging,https://www.googleapis.com/auth/cloud-platform
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - run: node notify/notify.js
+        env:
+          ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+          DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}
