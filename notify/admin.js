@@ -25,8 +25,8 @@ async function delTree(name) {
   } else if (ACT === 'purge-test') {
     // cancella tutto ciò che è stato creato dall'utente di prova UID
     const q = async (col, field, group) => (await api(`${DB}:runQuery`, { method: 'POST', body: JSON.stringify({ structuredQuery: { from: [{ collectionId: col, allDescendants: !!group }], where: { fieldFilter: { field: { fieldPath: field }, op: 'EQUAL', value: { stringValue: UID } } } } }) })).filter(x => x.document).map(x => x.document.name);
-    for (const n of await q('posts', 'by')) await delTree(n);
-    for (const n of await q('comments', 'uid', true)) await api(`https://firestore.googleapis.com/v1/${n}`, { method: 'DELETE' }).catch(() => {});
+    for (const n of await q('posts', 'by')) { await delTree(n); console.log('post cancellato', n.split('/').pop()); }
+    try { for (const n of await q('comments', 'uid', true)) await api(`https://firestore.googleapis.com/v1/${n}`, { method: 'DELETE' }).catch(() => {}); } catch (e) { console.log('commenti sparsi non cercati:', e.message.slice(0, 120)); }
     for (const n of await q('chat', 'uid')) await api(`https://firestore.googleapis.com/v1/${n}`, { method: 'DELETE' });
     for (const n of await q('viewers', 'addedBy')) await api(`https://firestore.googleapis.com/v1/${n}`, { method: 'DELETE' });
     await api(`${DB}/loc/${UID}`, { method: 'DELETE' }).catch(() => {});
