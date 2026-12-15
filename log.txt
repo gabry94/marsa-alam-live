@@ -1,8 +1,8 @@
-2026-12-15T19:41:24.533Z all
+2026-12-15T19:56:53.234Z all
 Config Auth non leggibile: 403 {"error":{"code":403,"message":"The caller does not have permission","status":"PERMISSION_DENIED"}}
-Regole compilate: projects/travel-with-family-and-friends/rulesets/985c261e-b4b7-4b2b-a4e7-edfa3220568a
+Regole compilate: projects/travel-with-family-and-friends/rulesets/c5c5b1fc-624f-479f-a95e-76953c9b5fcd
 Regole pubblicate su Firestore
-Regole compilate: projects/travel-with-family-and-friends/rulesets/a28092ae-fa87-4334-b959-a01b3c7848e8
+Regole compilate: projects/travel-with-family-and-friends/rulesets/3562bd96-6eb2-4ce2-808e-fc02ba3c191c
 Regole pubblicate su Firestore
 Regole di prova attive
 Attendo la propagazione delle regole…
@@ -14,23 +14,29 @@ OK  giocatore B entra -> 200
 OK  A non può entrare al posto di B -> 403
 OK  parola giocatore non vale per il tabellone -> 403
 OK  tabellone entra -> 200
-OK  A prende la cartella 59 -> 200
-OK  B non può prendere la 59 -> 409
+ERRORE A prende la cartella 59 -> 403
+OK  B non può prendere la 59 -> 403
 OK  B non può segnare sulla 59 -> 403
-OK  A segna sulla 59 -> 200
+ERRORE A segna sulla 59 -> 403
 OK  A non può cambiare proprietario -> 403
 OK  cartella 61 non esiste -> 403
-OK  B legge le cartelle -> 200
+ERRORE B legge le cartelle -> 404
 OK  B non scrive i numeri estratti -> 403
 OK  il tabellone scrive i numeri estratti -> 200
 OK  A legge i numeri estratti -> 200
+OK  a partita iniziata B non prende cartelle -> 403
+OK  a partita iniziata A non lascia la sua -> 403
+ERRORE a partita iniziata A segna ancora -> 403
 OK  il tabellone segna una cartella di carta -> 200
 OK  il tabellone libera la 59 -> 200
+OK  il tabellone azzera la partita -> 200
+OK  a partita azzerata B prende una cartella -> 200
+OK  a partita azzerata B lascia la sua -> 200
 OK  estraneo non legge la partita -> 403
 OK  le altre raccolte restano chiuse -> 403
-COLLAUDO SUPERATO
-Regole compilate: projects/travel-with-family-and-friends/rulesets/92c9d886-2071-4121-ae9b-241d413b840e
+COLLAUDO FALLITO: 4 errori
+Regole compilate: projects/travel-with-family-and-friends/rulesets/43bae55f-948e-44ae-aa8f-ee45bf91dd73
 Regole pubblicate su Firestore
 Regole definitive ripristinate
-Dati della tombola cancellati: 5
+Dati della tombola cancellati: 11
 Utenti di prova cancellati: 400
