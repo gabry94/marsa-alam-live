@@ -57,6 +57,9 @@ service cloud.firestore {
       allow delete: if traveler() || (member() && resource.data.uid == uid());
     }
 
+    // Dati del viaggio sincronizzati tra i due telefoni (spese, liste, gite, note…): solo viaggiatori
+    match /trip/{k} { allow read, write: if traveler(); }
+
     // Token per le notifiche e preferenze: ognuno vede e scrive solo il proprio
     match /tokens/{who} {
       allow read, write: if member() && who == uid();
