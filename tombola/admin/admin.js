@@ -1,4 +1,4 @@
-// Tombola Xmas Day: regole Firestore, controllo accessi, collaudo e pulizia (dalla scheda Actions o al push). v2
+// Tombola Xmas Day: regole Firestore, controllo accessi, collaudo e pulizia (dalla scheda Actions o al push). v3
 const fs = require('fs');
 const P = 'travel-with-family-and-friends';
 const API_KEY = 'AIzaSyDADSLyWEKacqG9ZOBFhqSiLKVQNh4g3Iw';
