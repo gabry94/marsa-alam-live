@@ -14,7 +14,7 @@ async function delTree(name) {
   await api(`https://firestore.googleapis.com/v1/${name}`, { method: 'DELETE' });
 }
 (async () => {
-  if (!/^[A-Za-z0-9]{20,40}$/.test(UID) && ACT !== 'purge-test') throw new Error('codice utente non valido');
+  if (!/^[A-Za-z0-9]{20,40}$/.test(UID) && !['purge-test','clear-trip'].includes(ACT)) throw new Error('codice utente non valido');
   if (ACT === 'add-traveler') {
     await api(`${DB}/travelers/${UID}`, { method: 'PATCH', body: JSON.stringify({ fields: { name: { stringValue: NAME }, who: { stringValue: WHO }, t: { integerValue: String(Date.now()) } } }) });
     console.log('Viaggiatore abilitato:', NAME, UID);
@@ -32,5 +32,15 @@ async function delTree(name) {
     await api(`${DB}/loc/${UID}`, { method: 'DELETE' }).catch(() => {});
     await api(`${DB}/travelers/${UID}`, { method: 'DELETE' }).catch(() => {});
     console.log('Dati di prova cancellati per', UID);
+  } else if (ACT === 'clear-trip') {
+    // svuota i dati sincronizzati (usato solo dopo i test, prima che i telefoni li usino)
+    let n = 0;
+    for (;;) {
+      const r = await api(`${DB}/trip?pageSize=300`);
+      const docs = r.documents || [];
+      for (const d of docs) { await api(`https://firestore.googleapis.com/v1/${d.name}`, { method: 'DELETE' }); n++; }
+      if (docs.length < 300) break;
+    }
+    console.log('Documenti sincronizzati cancellati:', n);
   } else throw new Error('azione sconosciuta');
 })().catch(e => { console.error(e.message); process.exit(1); });
