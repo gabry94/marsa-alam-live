@@ -1,13 +1,36 @@
-2026-12-15T19:35:16.633Z all
+2026-12-15T19:41:24.533Z all
 Config Auth non leggibile: 403 {"error":{"code":403,"message":"The caller does not have permission","status":"PERMISSION_DENIED"}}
-Regole compilate: projects/travel-with-family-and-friends/rulesets/5d88e677-9ede-40cd-a14d-e5e8075ec232
+Regole compilate: projects/travel-with-family-and-friends/rulesets/985c261e-b4b7-4b2b-a4e7-edfa3220568a
 Regole pubblicate su Firestore
-Regole compilate: projects/travel-with-family-and-friends/rulesets/7ff402a7-c223-495d-ab65-5c53b8f49ac6
+Regole compilate: projects/travel-with-family-and-friends/rulesets/a28092ae-fa87-4334-b959-a01b3c7848e8
 Regole pubblicate su Firestore
 Regole di prova attive
 Attendo la propagazione delle regole…
-Regole compilate: projects/travel-with-family-and-friends/rulesets/3a8f9a4a-7bf8-4535-a7ff-229c5c7fea28
+Utenti di prova creati
+OK  parola sbagliata rifiutata -> 403
+OK  senza parola niente lettura cartelle -> 403
+OK  giocatore A entra -> 200
+OK  giocatore B entra -> 200
+OK  A non può entrare al posto di B -> 403
+OK  parola giocatore non vale per il tabellone -> 403
+OK  tabellone entra -> 200
+OK  A prende la cartella 59 -> 200
+OK  B non può prendere la 59 -> 409
+OK  B non può segnare sulla 59 -> 403
+OK  A segna sulla 59 -> 200
+OK  A non può cambiare proprietario -> 403
+OK  cartella 61 non esiste -> 403
+OK  B legge le cartelle -> 200
+OK  B non scrive i numeri estratti -> 403
+OK  il tabellone scrive i numeri estratti -> 200
+OK  A legge i numeri estratti -> 200
+OK  il tabellone segna una cartella di carta -> 200
+OK  il tabellone libera la 59 -> 200
+OK  estraneo non legge la partita -> 403
+OK  le altre raccolte restano chiuse -> 403
+COLLAUDO SUPERATO
+Regole compilate: projects/travel-with-family-and-friends/rulesets/92c9d886-2071-4121-ae9b-241d413b840e
 Regole pubblicate su Firestore
 Regole definitive ripristinate
-Dati della tombola cancellati: 0
-ERRORE: 400 {"error":{"code":400,"message":"ADMIN_ONLY_OPERATION","errors":[{"message":"ADMIN_ONLY_OPERATION","domain":"global","reason":"invalid"}]}}
+Dati della tombola cancellati: 5
+Utenti di prova cancellati: 400
