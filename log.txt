@@ -1,3 +1,13 @@
-2026-12-15T19:30:26.311Z all
+2026-12-15T19:35:16.633Z all
 Config Auth non leggibile: 403 {"error":{"code":403,"message":"The caller does not have permission","status":"PERMISSION_DENIED"}}
-ERRORE: 403 {"error":{"code":403,"message":"The caller does not have permission","status":"PERMISSION_DENIED","details":[{"@type":"type.googleapis.com/google.rpc.ErrorInfo","reason":"IAM_PERMISSION_DENIED","domain":"iam.googleapis.com","metadata":{"resource":"projects/travel-with-family-and-friends","error_info_id":"CiQwMWEyN2IyZi00OTc5LTcyZDktYTUxMC1kMGUwMWQ1MjNjNWESJ3Byb2plY3RzL3RyYXZlbC13aXRoLWZhbWlseS1hbm
+Regole compilate: projects/travel-with-family-and-friends/rulesets/5d88e677-9ede-40cd-a14d-e5e8075ec232
+Regole pubblicate su Firestore
+Regole compilate: projects/travel-with-family-and-friends/rulesets/7ff402a7-c223-495d-ab65-5c53b8f49ac6
+Regole pubblicate su Firestore
+Regole di prova attive
+Attendo la propagazione delle regole…
+Regole compilate: projects/travel-with-family-and-friends/rulesets/3a8f9a4a-7bf8-4535-a7ff-229c5c7fea28
+Regole pubblicate su Firestore
+Regole definitive ripristinate
+Dati della tombola cancellati: 0
+ERRORE: 400 {"error":{"code":400,"message":"ADMIN_ONLY_OPERATION","errors":[{"message":"ADMIN_ONLY_OPERATION","domain":"global","reason":"invalid"}]}}
