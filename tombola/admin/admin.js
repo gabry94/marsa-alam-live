@@ -61,6 +61,7 @@ async function test(K) {
   expect('A non può entrare al posto di B', await create(A, 'tombola_players', 'altro' + B.uid, { k: K.player, name: 'Finto', t: 1 }), false);
   expect('parola giocatore non vale per il tabellone', await create(A, 'tombola_hosts', A.uid, { k: K.player, t: 1 }), false);
   expect('tabellone entra', await create(H, 'tombola_hosts', H.uid, { k: K.host, t: 1 }), true);
+  expect('il tabellone apre la partita', await patch(H, 'tombola_game/state', { drawn: [] }, ['drawn']), true);
   expect('A prende la cartella 59', await create(A, 'tombola_cards', '59', { uid: A.uid, name: 'Prova A', marks: [], t: 1 }), true);
   expect('B non può prendere la 59', await create(B, 'tombola_cards', '59', { uid: B.uid, name: 'Prova B', marks: [], t: 1 }), false);
   expect('B non può segnare sulla 59', await patch(B, 'tombola_cards/59', { marks: [9] }, ['marks']), false);
@@ -84,6 +85,19 @@ async function test(K) {
   say(fails ? `COLLAUDO FALLITO: ${fails} errori` : 'COLLAUDO SUPERATO');
 }
 
+async function snapshot() {
+  const keep = {};
+  for (const p of ['tombola_game/state', 'tombola_cards/10', 'tombola_cards/59', 'tombola_cards/60']) { const r = await call(`${DB}/${p}`); if (r.ok) keep[p] = r.j.fields; }
+  return keep;
+}
+async function restore(keep, uids) {
+  for (const p of ['tombola_game/state', 'tombola_cards/10', 'tombola_cards/59', 'tombola_cards/60']) {
+    if (keep[p]) await must(`${DB}/${p}`, { method: 'PATCH', body: JSON.stringify({ fields: keep[p] }) });
+    else await call(`${DB}/${p}`, { method: 'DELETE' });
+  }
+  for (const u of uids) for (const c of ['tombola_players', 'tombola_hosts']) await call(`${DB}/${c}/${u}`, { method: 'DELETE' });
+  say('Stato della partita ripristinato, dati di prova cancellati');
+}
 async function wipe() {
   let n = 0;
   for (const col of ['tombola_cards', 'tombola_game', 'tombola_players', 'tombola_hosts']) {
@@ -110,9 +124,10 @@ async function wipe() {
       const tmp = base.replace(/(function tPlayerKey\(k\) \{ return tHash\(k\) in \[)/, `$1'${h(K.player)}', `)
                       .replace(/(function tHostKey\(k\) \{ return tHash\(k\) in \[)/, `$1'${h(K.host)}', `);
       if (tmp === base) throw new Error('regole di prova non generate');
+      const keep = await snapshot();
       await deploy(tmp); say('Regole di prova attive');
       say('Attendo la propagazione delle regole…'); await new Promise(r => setTimeout(r, 75000));
-      try { await test(K); } finally { await deploy(); say('Regole definitive ripristinate'); await wipe(); if (testUids.length) { const d = await call(`https://identitytoolkit.googleapis.com/v1/projects/${P}/accounts:batchDelete`, { method: 'POST', body: JSON.stringify({ localIds: testUids, force: true }) }); say('Utenti di prova cancellati:', d.ok ? testUids.length : d.status); } }
+      try { await test(K); } finally { await deploy(); say('Regole definitive ripristinate'); await restore(keep, testUids); if (testUids.length) { const d = await call(`https://identitytoolkit.googleapis.com/v1/projects/${P}/accounts:batchDelete`, { method: 'POST', body: JSON.stringify({ localIds: testUids, force: true }) }); say('Utenti di prova cancellati:', d.ok ? testUids.length : d.status); } }
     }
     if (ACT === 'wipe') await wipe();
   } catch (e) { fails++; say('ERRORE:', e.message); }
