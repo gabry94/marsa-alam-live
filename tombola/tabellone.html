@@ -153,6 +153,14 @@ h1 span{display:inline-block;animation:wave 1.6s steps(4) var(--d) infinite}
 .cf p{font-family:PS;font-size:26px;line-height:1.6}
 .cf .r{display:flex;gap:20px}
 
+.win{position:absolute;inset:0;z-index:8;display:none;place-items:center;background:#0D0221d9}
+.win.on{display:grid}
+.win div{padding:46px 70px;background:var(--k);border:8px solid var(--n);box-shadow:0 0 0 8px var(--y),24px 24px 0 var(--n);text-align:center;display:flex;flex-direction:column;gap:22px;animation:winp .5s steps(4)}
+@keyframes winp{0%{transform:scale(.3)}}
+.win h2{font-family:PS;font-weight:400;font-size:120px;line-height:1;color:var(--n);text-shadow:8px 8px 0 #fff}
+.win p{font-family:PS;font-size:34px;line-height:1.5;color:var(--n)}
+.win small{font-size:46px;color:#fff;font-family:VT}
+
 .btns{grid-template-columns:repeat(3,minmax(0,1fr))!important}.btns button:not(.dr){font-size:15px!important;line-height:1.4}
 .pl{position:absolute;inset:0;background:#0D0221f2;display:none;z-index:6;padding:40px 48px;flex-direction:column;gap:20px}
 .pl.on{display:flex}
@@ -193,6 +201,7 @@ h1 span{display:inline-block;animation:wave 1.6s steps(4) var(--d) infinite}
 <button id="plx" type="button" style="font-family:PS;font-size:16px;min-height:56px;padding:0 18px;border:4px solid #fff;background:transparent;color:#fff;cursor:pointer">✕ CHIUDI</button></div>
 <div class="pg" id="pg"></div>
 </div>
+<div class="win" id="win" role="alert"><div><h2 id="wt">AMBO!</h2><p id="wc"></p><small id="wn"></small></div></div>
 <div class="cf" id="cf"><div><p id="cfq">Nuova partita?<br>Il tabellone si azzera.</p><div class="r"><button id="cy" type="button" style="background:var(--k);color:#fff">SÌ</button><button id="cn" type="button">NO</button></div></div></div>
 </div>
 
@@ -253,7 +262,9 @@ const joinUrl = new URL('./', location.href).href + '?k=' + encodeURIComponent(P
 if (PK && window.QRCode) { new QRCode($('qr'), { text: joinUrl, width: 216, height: 216, colorDark: '#0D0221', colorLight: '#FFFFFF', correctLevel: QRCode.CorrectLevel.M }); }
 else $('qr').innerHTML = '<p style="font-size:26px;color:#0D0221;padding:20px">QR non disponibile: apri il link completo del tabellone</p>';
 
-let S = { drawn: [], prizes: [], off: true }, cards = {}, online = false, busy = false, me = null;
+const CARDS = [[[0,0,20,32,40,59,0,0,82],[1,0,26,35,44,0,0,74,0],[8,18,29,0,48,0,69,0,0]],[[0,12,0,34,41,0,66,73,0],[2,16,24,0,0,55,68,0,0],[5,0,0,36,0,58,0,76,88]],[[0,0,0,31,43,52,0,75,81],[9,14,0,0,0,56,60,0,85],[0,0,23,33,0,0,67,79,89]],[[7,10,21,39,0,0,0,70,0],[0,11,22,0,0,50,61,0,80],[0,15,27,0,45,0,65,77,0]],[[3,0,0,0,47,51,0,71,84],[0,17,0,30,49,57,0,0,86],[0,19,28,0,0,0,64,78,87]],[[4,0,25,0,42,53,0,0,83],[6,13,0,37,0,54,62,0,0],[0,0,0,38,46,0,63,72,90]],[[2,10,0,37,40,0,66,0,0],[3,0,29,0,0,55,68,0,83],[0,18,0,0,41,59,0,79,86]],[[4,17,23,0,47,50,0,0,0],[0,0,24,30,48,58,0,73,0],[0,0,28,0,49,0,67,78,82]],[[6,16,0,38,0,53,60,0,0],[8,0,0,0,46,54,65,70,0],[0,19,20,0,0,57,0,71,87]],[[0,12,0,34,0,0,64,76,80],[5,0,27,35,0,56,0,0,85],[7,13,0,39,43,0,0,0,90]],[[1,11,0,31,0,0,61,0,81],[0,0,0,32,0,51,63,72,89],[0,0,26,33,44,0,69,75,0]],[[0,14,21,0,0,0,62,74,84],[9,15,22,0,42,0,0,77,0],[0,0,25,36,45,52,0,0,88]],[[0,0,25,30,45,50,0,70,0],[0,17,28,0,47,53,62,0,0],[4,0,0,31,49,0,63,0,82]],[[1,11,0,0,43,55,65,0,0],[0,14,0,32,0,58,0,72,87],[3,0,24,0,0,0,69,77,89]],[[2,13,0,34,0,52,0,0,81],[0,0,22,38,0,0,66,73,86],[5,0,29,0,44,54,0,76,0]],[[8,16,0,36,0,51,0,0,83],[0,18,20,0,41,59,60,0,0],[0,19,0,0,48,0,64,78,85]],[[9,12,21,0,42,0,61,0,0],[0,0,0,39,46,0,67,71,88],[0,15,23,0,0,56,0,75,90]],[[6,10,0,33,40,0,0,0,80],[0,0,26,35,0,57,0,74,84],[7,0,27,37,0,0,68,79,0]],[[5,11,0,0,0,56,61,0,82],[0,0,25,32,44,0,63,0,84],[0,18,0,33,46,0,0,72,86]],[[1,0,0,0,47,54,0,76,89],[2,10,23,35,0,55,0,0,0],[9,0,24,0,48,0,60,78,0]],[[7,0,0,31,49,0,64,71,0],[0,0,27,38,0,50,67,0,80],[0,12,29,0,0,0,69,74,88]],[[0,14,21,30,0,52,66,0,0],[0,0,26,37,41,57,0,0,85],[3,15,28,0,43,0,0,79,0]],[[0,0,20,34,0,0,62,73,83],[6,13,0,0,0,53,68,77,0],[0,19,0,36,42,59,0,0,90]],[[0,16,0,39,40,51,0,0,81],[4,0,0,0,45,0,65,70,87],[8,17,22,0,0,58,0,75,0]],[[1,12,20,34,0,52,0,0,0],[8,16,24,0,0,0,64,0,81],[0,17,25,0,43,0,0,78,89]],[[4,0,0,31,0,0,65,77,85],[6,10,0,0,40,50,69,0,0],[9,13,28,36,49,0,0,0,0]],[[7,0,23,32,41,0,0,73,0],[0,14,27,0,42,56,0,0,86],[0,0,0,0,47,57,61,76,88]],[[0,15,0,33,0,0,63,70,83],[2,0,22,0,0,55,67,72,0],[0,0,26,35,45,58,0,0,84]],[[3,0,21,0,44,0,0,71,80],[0,11,0,30,46,0,62,74,0],[0,18,0,0,0,59,66,79,87]],[[5,0,29,37,0,51,60,0,0],[0,0,0,38,0,53,68,75,82],[0,19,0,39,48,54,0,0,90]],[[3,11,0,31,0,54,0,0,82],[5,17,26,0,0,0,61,0,85],[0,19,0,0,45,58,65,70,0]],[[2,0,21,33,0,0,60,0,81],[0,0,23,38,44,0,63,74,0],[7,13,24,0,0,56,66,0,0]],[[4,0,0,32,40,52,0,75,0],[0,0,22,0,41,55,0,77,87],[6,12,0,0,48,0,64,78,0]],[[1,0,25,30,0,50,0,0,86],[0,10,29,39,0,0,67,71,0],[0,16,0,0,49,59,0,79,88]],[[9,0,27,0,0,0,62,72,80],[0,0,28,34,0,51,69,0,83],[0,14,0,37,46,0,0,76,84]],[[8,0,20,0,42,53,0,0,89],[0,15,0,35,43,0,0,73,90],[0,18,0,36,47,57,68,0,0]],[[3,16,27,31,0,0,0,73,0],[0,0,0,37,48,51,60,75,0],[0,0,29,0,0,53,62,76,89]],[[9,0,21,0,45,52,0,0,83],[0,15,0,32,47,0,0,77,86],[0,0,0,36,0,57,69,79,88]],[[0,10,24,0,0,54,66,0,80],[0,0,26,35,0,0,67,71,84],[8,11,0,0,49,0,68,0,85]],[[1,12,0,30,41,0,0,72,0],[0,13,0,38,44,59,0,0,87],[2,14,23,0,46,0,65,0,0]],[[0,0,20,0,0,55,61,70,90],[4,17,0,33,0,56,0,78,0],[0,0,25,34,43,58,64,0,0]],[[5,0,22,0,40,50,0,74,0],[6,18,0,39,42,0,0,0,81],[7,19,28,0,0,0,63,0,82]],[[2,0,0,0,0,50,61,70,88],[5,18,20,0,45,0,0,79,0],[9,0,0,34,48,55,64,0,0]],[[6,10,24,30,0,0,0,72,0],[0,11,0,0,42,0,65,74,89],[0,15,27,35,47,56,0,0,0]],[[4,14,0,31,0,0,68,75,0],[0,16,23,0,0,52,69,0,81],[7,19,0,0,40,59,0,0,90]],[[0,0,21,0,49,58,62,0,80],[0,13,0,33,0,0,63,78,83],[1,0,28,39,0,0,67,0,87]],[[0,17,26,0,0,51,0,73,82],[0,0,0,36,0,53,66,77,84],[3,0,29,38,41,0,0,0,86]],[[0,12,0,32,43,54,0,71,0],[0,0,22,37,44,57,0,0,85],[8,0,25,0,46,0,60,76,0]],[[4,0,21,0,46,0,66,70,0],[5,12,0,0,47,0,67,0,85],[0,0,26,33,0,54,69,0,90]],[[6,16,0,30,0,0,64,72,0],[0,18,25,0,0,55,0,77,86],[0,0,29,35,40,57,0,78,0]],[[2,0,0,39,43,53,60,0,0],[7,19,24,0,45,0,63,0,0],[8,0,27,0,0,59,0,73,87]],[[0,11,23,37,0,50,0,0,83],[1,15,0,0,0,0,61,76,84],[0,0,0,38,44,58,62,79,0]],[[0,10,22,0,41,0,68,74,0],[0,13,0,32,0,51,0,75,80],[9,0,28,34,48,0,0,0,88]],[[0,14,0,31,42,0,65,0,81],[0,0,20,36,0,52,0,71,82],[3,17,0,0,49,56,0,0,89]],[[0,17,21,0,0,0,60,72,80],[0,18,22,30,49,50,0,0,0],[8,0,27,0,0,54,69,0,81]],[[0,0,23,32,0,56,0,71,83],[0,13,0,37,47,0,63,79,0],[4,14,0,39,0,57,67,0,0]],[[2,0,0,0,0,51,64,75,85],[0,15,24,0,40,53,66,0,0],[3,0,28,35,0,55,0,76,0]],[[0,10,0,36,46,0,0,74,88],[6,16,0,38,0,52,0,78,0],[9,19,29,0,0,0,65,0,90]],[[0,0,0,31,41,58,0,70,82],[0,0,20,33,44,0,68,73,0],[1,11,26,0,45,0,0,0,89]],[[5,0,25,0,42,0,61,0,84],[7,0,0,34,43,59,0,0,86],[0,12,0,0,48,0,62,77,87]]];
+const PRIZE = ['', '', 'AMBO', 'TERNO', 'QUATERNA', 'CINQUINA', 'TOMBOLA'];
+let S = { drawn: [], prizes: [], off: true, wins: [] }, cards = {}, online = false, busy = false, me = null;
 const cells = [...document.querySelectorAll('.cell')];
 const prz = [...document.querySelectorAll('#prz button')];
 const mean = n => (S.off && SPICY.includes(n)) ? 'Questo ve lo spiega il collega napoletano' : SM[n - 1];
@@ -282,7 +293,41 @@ const renderPlayers = () => {
 };
 
 let app, db, doc, getDoc, setDoc, deleteDoc, onSnapshot, collection, writeBatch;
-const save = async (fresh) => { render(fresh); try { await setDoc(doc(db, 'tombola_game', 'state'), { drawn: S.drawn, prizes: S.prizes || [], off: S.off !== false, t: Date.now() }); } catch (e) { live('NON SALVATO: CONTROLLA LA RETE', false); } };
+// primi premi della partita: ricalcolati dalla sequenza delle estrazioni su tutte le cartelle in gioco
+const lvl = (id, set) => { let b = 0, t = 0; CARDS[id - 1].forEach(r => { const k = r.filter(x => x && set.has(x)).length; b = Math.max(b, k); t += k; }); return t === 15 ? 6 : b; };
+const computeWins = () => {
+  const ids = Object.keys(cards).map(Number), wins = [], set = new Set();
+  let next = 2;
+  S.drawn.forEach((n, i) => {
+    set.add(n);
+    while (next <= 6) {
+      const who = ids.filter(id => lvl(id, set) >= next);
+      if (!who.length) break;
+      wins.push({ l: next, at: i + 1, n, cards: who, names: who.map(id => cards[id].paper ? 'cartella di carta' : cards[id].name) });
+      next++;
+    }
+  });
+  return wins;
+};
+let shown = 0, wq = [], wt;
+const showWin = () => {
+  if ($('win').classList.contains('on') || !wq.length) return;
+  const w = wq.shift();
+  $('wt').textContent = PRIZE[w.l] + '!';
+  $('wc').innerHTML = (w.cards.length > 1 ? 'CARTELLE ' : 'CARTELLA ') + w.cards.map(pad).join(' · ');
+  $('wn').textContent = w.names.join(', ');
+  $('win').classList.add('on');
+  clearTimeout(wt); wt = setTimeout(() => { $('win').classList.remove('on'); showWin(); }, 6000);
+};
+$('win').addEventListener('click', () => { clearTimeout(wt); $('win').classList.remove('on'); showWin(); });
+const syncWins = (announce) => {
+  const prev = S.wins || [];
+  S.wins = computeWins();
+  S.prizes = [...new Set([...S.wins.map(w => w.l - 2), ...(S.manual || [])])];
+  if (announce) S.wins.forEach(w => { if (!prev.some(p => p.l === w.l && p.at === w.at)) wq.push(w); });
+  showWin();
+};
+const save = async (fresh, announce = true) => { syncWins(announce && fresh); render(fresh); try { await setDoc(doc(db, 'tombola_game', 'state'), { drawn: S.drawn, prizes: S.prizes || [], wins: S.wins || [], manual: S.manual || [], off: S.off !== false, t: Date.now() }); } catch (e) { live('NON SALVATO: CONTROLLA LA RETE', false); } };
 const rnd = k => { const lim = Math.floor(4294967296 / k) * k, b = new Uint32Array(1); let x; do { crypto.getRandomValues(b); x = b[0]; } while (x >= lim); return x % k; };
 const drawN = () => {
   if (busy || !online || S.drawn.length >= 90) return;
@@ -302,10 +347,10 @@ $('go').addEventListener('click', open);
 $('menu').addEventListener('click', close);
 $('draw').addEventListener('click', drawN);
 $('undo').addEventListener('click', undo);
-$('reset').addEventListener('click', () => confirmBox('Nuova partita?<br>Il tabellone si azzera, le cartelle<br>restano a chi le ha e si sbloccano.', () => { S.drawn = []; S.prizes = []; save(); }));
+$('reset').addEventListener('click', () => confirmBox('Nuova partita?<br>Il tabellone si azzera, le cartelle<br>restano a chi le ha e si sbloccano.', () => { S.drawn = []; S.prizes = []; S.manual = []; save(); }));
 $('wipe').addEventListener('click', () => confirmBox('RESET TOTALE?<br>Cancella numeri estratti e premi<br>e libera TUTTE le ' + Object.keys(cards).length + ' cartelle prese.', async () => {
   if (!online) return;
-  try { const b = writeBatch(db); Object.keys(cards).forEach(n => b.delete(doc(db, 'tombola_cards', String(n)))); b.set(doc(db, 'tombola_game', 'state'), { drawn: [], prizes: [], off: S.off !== false, t: Date.now() }); await b.commit(); live('RESET TOTALE FATTO', true); }
+  try { const b = writeBatch(db); Object.keys(cards).forEach(n => b.delete(doc(db, 'tombola_cards', String(n)))); b.set(doc(db, 'tombola_game', 'state'), { drawn: [], prizes: [], wins: [], manual: [], off: S.off !== false, t: Date.now() }); await b.commit(); live('RESET TOTALE FATTO', true); }
   catch (e) { live('RESET NON RIUSCITO', false); }
 }));
 $('cn').addEventListener('click', () => $('cf').classList.remove('on'));
@@ -318,7 +363,7 @@ $('pg').addEventListener('click', e => { const b = e.target.closest('[data-card]
   else confirmBox('Liberare la cartella N. ' + pad(n) + '?<br>' + (c.paper ? 'È segnata come di carta.' : 'Ora è di ' + esc(c.name) + '.'), () => deleteDoc(doc(db, 'tombola_cards', String(n))).catch(() => live('NON RIUSCITO', false)));
 });
 cells.forEach(c => c.addEventListener('click', () => { if (busy || !online) return; const n = +c.dataset.n, i = S.drawn.indexOf(n); S.drawn = i >= 0 ? S.drawn.filter(x => x !== n) : [...S.drawn, n]; save(i < 0); }));
-prz.forEach((b, i) => b.addEventListener('click', () => { const p = S.prizes || []; S.prizes = p.includes(i) ? p.filter(x => x !== i) : [...p, i]; save(); }));
+prz.forEach((b, i) => b.addEventListener('click', () => { if ((S.wins || []).some(w => w.l - 2 === i)) return; const m = S.manual || []; S.manual = m.includes(i) ? m.filter(x => x !== i) : [...m, i]; save(); }));
 addEventListener('keydown', e => {
   if ($('cf').classList.contains('on')) { if (e.key === 'Escape') $('cf').classList.remove('on'); return; }
   if ($('pl').classList.contains('on')) { if (e.key === 'Escape') $('pl').classList.remove('on'); return; }
@@ -342,7 +387,7 @@ else (async () => {
     try {
       const h = await getDoc(doc(db, 'tombola_hosts', me));
       if (!h.exists()) await setDoc(doc(db, 'tombola_hosts', me), { k: HK, t: Date.now() });
-      onSnapshot(doc(db, 'tombola_game', 'state'), s => { if (busy) return; const d = s.exists() ? s.data() : {}; S = { drawn: d.drawn || [], prizes: d.prizes || [], off: d.off !== false }; online = true; live('IN DIRETTA SUI TELEFONI', true); render(); }, () => live('CONNESSIONE PERSA', false));
+      onSnapshot(doc(db, 'tombola_game', 'state'), s => { if (busy) return; const d = s.exists() ? s.data() : {}; S = { drawn: d.drawn || [], prizes: d.prizes || [], wins: d.wins || [], manual: d.manual || [], off: d.off !== false }; online = true; live('IN DIRETTA SUI TELEFONI', true); render(); }, () => live('CONNESSIONE PERSA', false));
       onSnapshot(collection(db, 'tombola_cards'), s => { cards = {}; s.forEach(d => cards[+d.id] = d.data()); if ($('pl').classList.contains('on')) renderPlayers(); $('plt').textContent = 'CARTELLE · ' + Object.keys(cards).length + '/60 PRESE'; });
     } catch (e) { live('CHIAVE DEL TABELLONE NON VALIDA', false); }
   });
