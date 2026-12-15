@@ -154,6 +154,16 @@ addEventListener('keydown', e => { if (e.key === 'Escape') $('dlg').classList.re
 const mineIds = () => Object.keys(cards).map(Number).filter(n => cards[n].uid === me).sort((a, b) => a - b);
 const marksOf = id => { const d = new Set(game.drawn); return autoMark ? CARDS[id - 1].flat().filter(x => x && d.has(x)) : (cards[id] && cards[id].marks) || []; };
 const level = id => { const d = new Set(game.drawn), m = new Set(marksOf(id).filter(x => d.has(x))); let b = 0, t = 0; CARDS[id - 1].forEach(r => { const k = r.filter(x => x && m.has(x)).length; b = Math.max(b, k); t += k; }); return t === 15 ? 6 : b; };
+const PH = ["Quel Babbo di {n} ha fatto {p}!", "Fermi tutti: {n} ha fatto {p}!", "Ho ho ho! {n} ha fatto {p}", "{n} ha fatto {p}: qualcuno controlli i fagioli!", "Babbo Natale ha un preferito: {n}, che fa {p}!", "{p} per {n}! E il panettone chi lo taglia?", "Allarme renne: {n} ha fatto {p}!", "Che fortuna sfacciata: {n} ha fatto {p}", "Brindisi per {n}, che ha fatto {p}!", "{n} ha fatto {p}. Gli altri? Ancora a contare i fagioli", "Ultim'ora da Sciangai: {n} ha fatto {p}!", "{n} ha fatto {p} e già punta alla tombola"];
+const PHT = ["TOMBOLA! {n} è il vero Babbo Natale di Sciangai", "{n} fa TOMBOLA: giochi chiusi, si passa al panettone!", "TOMBOLA per {n}! Giù il cappello (da Babbo Natale)"];
+const PHM = "Colpo doppio: {n} fanno {p} insieme!";
+const firstName = s => String(s || '').trim().split(/\s+/)[0] || '';
+const joke = w => { const P = ['', '', 'ambo', 'terno', 'quaterna', 'cinquina', 'tombola'][w.l];
+  const real = w.cards.map((c, i) => ({ c, nm: w.names[i] })).filter(x => x.nm && x.nm !== 'cartella di carta' && x.nm !== 'Carta');
+  if (w.cards.length > 1) { const who = w.cards.map((c, i) => real.find(x => x.c === c) ? firstName(w.names[i]) : 'la cartella ' + c); return PHM.replace('{n}', who.slice(0, -1).join(', ') + ' e ' + who[who.length - 1]).replace('{p}', P); }
+  const n = real.length ? firstName(real[0].nm) : 'la cartella ' + w.cards[0];
+  const list = w.l === 6 ? PHT : PH; return list[(w.at * 7 + w.l) % list.length].replace('{n}', n).replace('{p}', P); };
+
 const NAMES2 = ['', '', 'AMBO', 'TERNO', 'QUATERNA', 'CINQUINA', 'TOMBOLA'];
 let knownWins = null;
 const announceWins = () => {
@@ -165,7 +175,7 @@ const announceWins = () => {
     knownWins.push(key);
     const mine = w.cards.filter(c => cards[c] && cards[c].uid === me);
     if (mine.length) toast('PRIMO ' + NAMES2[w.l] + '!!!', 'Cartella N. ' + mine.map(pad).join(', ') + ': è tuo, alzati e gridalo!');
-    else toast(NAMES2[w.l] + '!', 'Cartella N. ' + w.cards.map(pad).join(', ') + ' · ' + esc(w.names.join(', ')));
+    else toast(NAMES2[w.l] + '!', esc(joke(w)));
   });
   knownWins = knownWins.filter(k => ws.some(w => w.l + ':' + w.at === k));
 };
