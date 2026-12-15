@@ -65,6 +65,43 @@ service cloud.firestore {
       allow read, write: if member() && who == uid();
     }
 
+
+    // ===== Tombola Xmas Day (17/12): accesso con parola dal QR, controllata qui con lo SHA-256 =====
+    function tHash(k) { return k is string && k.size() >= 30 && k.size() <= 60 ? hashing.sha256(k).toHexString().lower() : ''; }
+    function tPlayerKey(k) { return tHash(k) in ['c6bc69f0fbe011c9fba46c2b60ea6d8775c7e5332d1bc4a7ece7c290252dce34']; }
+    function tHostKey(k) { return tHash(k) in ['d33cb69431f2fc29b9d07303accdc9d22d966a9687f78c699a81f839f12ab41d']; }
+    function tPlayer() { return signedIn() && exists(/databases/$(database)/documents/tombola_players/$(uid())); }
+    function tHost() { return signedIn() && exists(/databases/$(database)/documents/tombola_hosts/$(uid())); }
+    function tName(n) { return n is string && n.size() >= 1 && n.size() <= 40; }
+
+    match /tombola_players/{u} {
+      allow read: if (signedIn() && u == uid()) || tHost();
+      allow create: if signedIn() && u == uid() && tPlayerKey(request.resource.data.k) && tName(request.resource.data.name)
+        && request.resource.data.keys().hasOnly(['k', 'name', 't']);
+      allow update: if signedIn() && u == uid() && tPlayer() && onlyChanged(['name']) && tName(request.resource.data.name);
+      allow delete: if tHost();
+    }
+    match /tombola_hosts/{u} {
+      allow read: if signedIn() && u == uid();
+      allow create: if signedIn() && u == uid() && tHostKey(request.resource.data.k) && request.resource.data.keys().hasOnly(['k', 't']);
+    }
+    // Cartelle 1..60: chi la prende per primo ne diventa il proprietario; solo lui segna i numeri
+    match /tombola_cards/{n} {
+      allow read: if tPlayer() || tHost();
+      allow create: if n.matches('^([1-9]|[1-5][0-9]|60)$') && (tPlayer() || tHost())
+        && request.resource.data.uid == uid() && tName(request.resource.data.name)
+        && request.resource.data.marks is list && request.resource.data.marks.size() == 0
+        && request.resource.data.keys().hasOnly(['uid', 'name', 'marks', 't', 'paper']);
+      allow update: if tPlayer() && resource.data.uid == uid() && onlyChanged(['marks'])
+        && request.resource.data.marks is list && request.resource.data.marks.size() <= 15;
+      allow delete: if (signedIn() && resource.data.uid == uid()) || tHost();
+    }
+    // Stato della partita (numeri estratti, premi): lo scrive solo il tabellone
+    match /tombola_game/{d} {
+      allow read: if tPlayer() || tHost();
+      allow write: if tHost();
+    }
+
     // Tutto il resto: chiuso (il job delle notifiche usa il service account, che non passa da qui)
     match /{document=**} { allow read, write: if false; }
   }
