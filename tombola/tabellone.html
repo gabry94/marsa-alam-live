@@ -153,6 +153,7 @@ h1 span{display:inline-block;animation:wave 1.6s steps(4) var(--d) infinite}
 .cf p{font-family:PS;font-size:26px;line-height:1.6}
 .cf .r{display:flex;gap:20px}
 
+.btns{grid-template-columns:repeat(3,minmax(0,1fr))!important}.btns button:not(.dr){font-size:15px!important;line-height:1.4}
 .pl{position:absolute;inset:0;background:#0D0221f2;display:none;z-index:6;padding:40px 48px;flex-direction:column;gap:20px}
 .pl.on{display:flex}
 .pl .top h3{color:var(--l)}
@@ -175,6 +176,7 @@ h1 span{display:inline-block;animation:wave 1.6s steps(4) var(--d) infinite}
 <button class="dr" id="draw" type="button">▶ ESTRAI</button>
 <button id="undo" type="button">ANNULLA</button>
 <button id="reset" type="button">NUOVA PARTITA</button>
+<button id="wipe" type="button" style="box-shadow:6px 6px 0 var(--k);color:var(--k)">RESET TOTALE</button>
 </div>
 <div class="prz" id="prz"><button type="button" aria-pressed="false">AMBO</button><button type="button" aria-pressed="false">TERNO</button><button type="button" aria-pressed="false">QUATERNA</button><button type="button" aria-pressed="false">CINQUINA</button><button type="button" aria-pressed="false">TOMBOLA!</button></div>
 <p class="live" id="live">● COLLEGAMENTO…</p>
@@ -279,7 +281,7 @@ const renderPlayers = () => {
     return '<button class="pc ' + cls + '" type="button" data-card="' + n + '">N. ' + pad(n) + '<span>' + who + '</span></button>'; }).join('');
 };
 
-let app, db, doc, getDoc, setDoc, deleteDoc, onSnapshot, collection;
+let app, db, doc, getDoc, setDoc, deleteDoc, onSnapshot, collection, writeBatch;
 const save = async (fresh) => { render(fresh); try { await setDoc(doc(db, 'tombola_game', 'state'), { drawn: S.drawn, prizes: S.prizes || [], off: S.off !== false, t: Date.now() }); } catch (e) { live('NON SALVATO: CONTROLLA LA RETE', false); } };
 const rnd = k => { const lim = Math.floor(4294967296 / k) * k, b = new Uint32Array(1); let x; do { crypto.getRandomValues(b); x = b[0]; } while (x >= lim); return x % k; };
 const drawN = () => {
@@ -300,7 +302,12 @@ $('go').addEventListener('click', open);
 $('menu').addEventListener('click', close);
 $('draw').addEventListener('click', drawN);
 $('undo').addEventListener('click', undo);
-$('reset').addEventListener('click', () => confirmBox('Nuova partita?<br>Il tabellone si azzera<br>(le cartelle restano).', () => { S.drawn = []; S.prizes = []; save(); }));
+$('reset').addEventListener('click', () => confirmBox('Nuova partita?<br>Il tabellone si azzera, le cartelle<br>restano a chi le ha e si sbloccano.', () => { S.drawn = []; S.prizes = []; save(); }));
+$('wipe').addEventListener('click', () => confirmBox('RESET TOTALE?<br>Cancella numeri estratti e premi<br>e libera TUTTE le ' + Object.keys(cards).length + ' cartelle prese.', async () => {
+  if (!online) return;
+  try { const b = writeBatch(db); Object.keys(cards).forEach(n => b.delete(doc(db, 'tombola_cards', String(n)))); b.set(doc(db, 'tombola_game', 'state'), { drawn: [], prizes: [], off: S.off !== false, t: Date.now() }); await b.commit(); live('RESET TOTALE FATTO', true); }
+  catch (e) { live('RESET NON RIUSCITO', false); }
+}));
 $('cn').addEventListener('click', () => $('cf').classList.remove('on'));
 $('cy').addEventListener('click', () => { $('cf').classList.remove('on'); if (pending) pending(); });
 $('off').addEventListener('change', e => { S.off = e.target.checked; save(); });
@@ -327,7 +334,7 @@ else (async () => {
   let A, U, F;
   try { [A, U, F] = await Promise.all(['firebase-app', 'firebase-auth', 'firebase-firestore'].map(m => import('https://www.gstatic.com/firebasejs/10.14.1/' + m + '.js'))); }
   catch (e) { live('SENZA RETE: SOLO TITOLO', false); return; }
-  ({ doc, getDoc, setDoc, deleteDoc, onSnapshot, collection } = F);
+  ({ doc, getDoc, setDoc, deleteDoc, onSnapshot, collection, writeBatch } = F);
   app = A.initializeApp({apiKey:'AIzaSyDADSLyWEKacqG9ZOBFhqSiLKVQNh4g3Iw',authDomain:'travel-with-family-and-friends.firebaseapp.com',projectId:'travel-with-family-and-friends',messagingSenderId:'608137274712',appId:'1:608137274712:web:8ce0b0326fbe2a40a4712d'}); db = F.getFirestore(app);
   const auth = U.getAuth(app);
   U.onAuthStateChanged(auth, async u => {

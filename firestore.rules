@@ -73,6 +73,11 @@ service cloud.firestore {
     function tPlayer() { return signedIn() && exists(/databases/$(database)/documents/tombola_players/$(uid())); }
     function tHost() { return signedIn() && exists(/databases/$(database)/documents/tombola_hosts/$(uid())); }
     function tName(n) { return n is string && n.size() >= 1 && n.size() <= 40; }
+    // Cartelle aperte solo prima del primo numero estratto
+    function tOpen() {
+      let g = /databases/$(database)/documents/tombola_game/state;
+      return !exists(g) || get(g).data.get('drawn', []).size() == 0;
+    }
 
     match /tombola_players/{u} {
       allow read: if (signedIn() && u == uid()) || tHost();
@@ -88,13 +93,13 @@ service cloud.firestore {
     // Cartelle 1..60: chi la prende per primo ne diventa il proprietario; solo lui segna i numeri
     match /tombola_cards/{n} {
       allow read: if tPlayer() || tHost();
-      allow create: if n.matches('^([1-9]|[1-5][0-9]|60)$') && (tPlayer() || tHost())
+      allow create: if n.matches('^([1-9]|[1-5][0-9]|60)$') && ((tPlayer() && tOpen()) || tHost())
         && request.resource.data.uid == uid() && tName(request.resource.data.name)
         && request.resource.data.marks is list && request.resource.data.marks.size() == 0
         && request.resource.data.keys().hasOnly(['uid', 'name', 'marks', 't', 'paper']);
       allow update: if tPlayer() && resource.data.uid == uid() && onlyChanged(['marks'])
         && request.resource.data.marks is list && request.resource.data.marks.size() <= 15;
-      allow delete: if (signedIn() && resource.data.uid == uid()) || tHost();
+      allow delete: if (signedIn() && resource.data.uid == uid() && tOpen()) || tHost();
     }
     // Stato della partita (numeri estratti, premi): lo scrive solo il tabellone
     match /tombola_game/{d} {

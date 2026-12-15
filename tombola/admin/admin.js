@@ -71,8 +71,14 @@ async function test(K) {
   expect('B non scrive i numeri estratti', await patch(B, 'tombola_game/state', { drawn: [1] }, ['drawn']), false);
   expect('il tabellone scrive i numeri estratti', await patch(H, 'tombola_game/state', { drawn: [5, 25] }, ['drawn']), true);
   expect('A legge i numeri estratti', await get(A, 'tombola_game/state'), true);
+  expect('a partita iniziata B non prende cartelle', await create(B, 'tombola_cards', '10', { uid: B.uid, name: 'Prova B', marks: [], t: 1 }), false);
+  expect('a partita iniziata A non lascia la sua', await call(`${DB}/tombola_cards/59`, { method: 'DELETE' }, A.tok), false);
+  expect('a partita iniziata A segna ancora', await patch(A, 'tombola_cards/59', { marks: [9, 18, 29] }, ['marks']), true);
   expect('il tabellone segna una cartella di carta', await create(H, 'tombola_cards', '60', { uid: H.uid, name: 'Carta', marks: [], t: 1, paper: true }), true);
   expect('il tabellone libera la 59', await call(`${DB}/tombola_cards/59`, { method: 'DELETE' }, H.tok), true);
+  expect('il tabellone azzera la partita', await patch(H, 'tombola_game/state', { drawn: [] }, ['drawn']), true);
+  expect('a partita azzerata B prende una cartella', await create(B, 'tombola_cards', '10', { uid: B.uid, name: 'Prova B', marks: [], t: 1 }), true);
+  expect('a partita azzerata B lascia la sua', await call(`${DB}/tombola_cards/10`, { method: 'DELETE' }, B.tok), true);
   expect('estraneo non legge la partita', await get(X, 'tombola_game/state'), false);
   expect('le altre raccolte restano chiuse', await get(A, 'chat'), false);
   say(fails ? `COLLAUDO FALLITO: ${fails} errori` : 'COLLAUDO SUPERATO');

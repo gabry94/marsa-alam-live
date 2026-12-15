@@ -165,14 +165,19 @@ function renderMine() {
       ? '<button class="c n' + (drawn.has(x) ? ' out' : '') + (m.has(x) && !drawn.has(x) ? ' bad' : '') + '" type="button" data-id="' + id + '" data-n="' + x + '" aria-pressed="' + m.has(x) + '" aria-label="' + x + (drawn.has(x) ? ', uscito' : '') + '"' + (autoMark ? ' disabled' : '') + '>' + x + '</button>'
       : '<div class="c"></div>').join('');
     const st = lv === 6 ? '<b>TOMBOLA!</b>' : lv >= 2 ? 'Miglior riga: <b>' + NAMES[lv] + '</b>' : 'Nessun premio ancora';
-    return '<section class="card" aria-label="Cartella ' + pad(id) + '"><div class="hd"><span>N. ' + pad(id) + '</span><button type="button" data-rel="' + id + '">LASCIA</button></div><div class="gr">' + cells + '</div><p class="st"><span>Segnati: ' + [...m].filter(x => drawn.has(x)).length + '/15</span><span>' + st + '</span></p></section>';
+    return '<section class="card" aria-label="Cartella ' + pad(id) + '"><div class="hd"><span>N. ' + pad(id) + '</span>' + ((game.drawn || []).length ? '<span>BLOCCATA</span>' : '<button type="button" data-rel="' + id + '">LASCIA</button>') + '</div><div class="gr">' + cells + '</div><p class="st"><span>Segnati: ' + [...m].filter(x => drawn.has(x)).length + '/15</span><span>' + st + '</span></p></section>';
   }).join('') : '<p class="empty">Nessuna cartella ancora: scegline una qui sotto.</p>';
   ids.forEach(id => { const lv = level(id); if (seen[id] !== undefined && lv > seen[id] && lv >= 2) toast(lv === 6 ? 'TOMBOLA!!!' : NAMES[lv] + '!', 'Cartella N. ' + pad(id) + ': gridalo forte!'); seen[id] = lv; });
 }
 
 function renderShop() {
-  const ids = mineIds(), full = ids.length >= MAX;
+  const ids = mineIds(), full = ids.length >= MAX, started = (game.drawn || []).length > 0;
   show('shop', true);
+  if (started) {
+    $('shopt').textContent = 'PARTITA IN CORSO';
+    $('shopn').textContent = ids.length ? 'Le cartelle sono bloccate fino alla prossima partita: buon divertimento!' : 'Le cartelle si scelgono prima del primo numero estratto. Potrai prenderne una alla prossima partita.';
+    $('pick').innerHTML = ''; return;
+  }
   $('shopt').textContent = ids.length ? 'VUOI ALTRE CARTELLE?' : 'SCEGLI LE TUE CARTELLE';
   $('shopn').textContent = full ? 'Hai già ' + MAX + ' cartelle, il massimo. Lasciane una per cambiarla.' : 'Tocca una cartella libera (bordo verde). Puoi prenderne fino a ' + MAX + '.';
   $('pick').innerHTML = Array.from({ length: 60 }, (_, i) => {
@@ -210,7 +215,7 @@ document.addEventListener('click', async e => {
     if (mineIds().length >= MAX) return;
     t.disabled = true;
     try { await setDoc(doc(db, 'tombola_cards', String(n)), { uid: me, name: myName, marks: [], t: Date.now() }); toast('CARTELLA N. ' + pad(n), 'È tua: buona fortuna!'); }
-    catch (err) { toast('GIÀ PRESA', 'Qualcuno è stato più veloce, scegline un’altra'); }
+    catch (err) { toast((game.drawn || []).length ? 'PARTITA INIZIATA' : 'GIÀ PRESA', (game.drawn || []).length ? 'Le cartelle sono bloccate' : 'Qualcuno è stato più veloce, scegline un’altra'); }
   } else if (r) {
     const n = +r.dataset.rel;
     ask('Lasciare la cartella N. ' + pad(n) + '? Potrà prenderla qualcun altro.', async () => { try { await deleteDoc(doc(db, 'tombola_cards', String(n))); } catch (err) { toast('NON RIUSCITO', 'Riprova tra un attimo'); } });
@@ -220,7 +225,9 @@ document.addEventListener('click', async e => {
 function start() {
   show('msg', false); show('join', false);
   onSnapshot(collection(db, 'tombola_cards'), s => { cards = {}; s.forEach(d => cards[+d.id] = d.data()); renderMine(); renderShop(); }, () => fail('CONNESSIONE PERSA', 'Ricarica la pagina.'));
-  onSnapshot(doc(db, 'tombola_game', 'state'), s => { game = Object.assign({ drawn: [], off: true }, s.exists() ? s.data() : {}); renderGame(); renderMine(); }, () => {});
+  onSnapshot(doc(db, 'tombola_game', 'state'), s => { game = Object.assign({ drawn: [], off: true }, s.exists() ? s.data() : {}); renderGame(); renderMine(); renderShop();
+    if (!(game.drawn || []).length) mineIds().forEach(id => { if ((cards[id].marks || []).length) { cards[id].marks = []; updateDoc(doc(db, 'tombola_cards', String(id)), { marks: [] }).catch(() => {}); } });
+  }, () => {});
   renderAll();
 }
 
