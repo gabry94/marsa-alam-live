@@ -174,7 +174,8 @@ const announceWins = () => {
     if (knownWins.includes(key)) return;
     knownWins.push(key);
     const mine = w.cards.filter(c => cards[c] && cards[c].uid === me);
-    if (mine.length) toast('PRIMO ' + NAMES2[w.l] + '!!!', 'Cartella N. ' + mine.map(pad).join(', ') + ': è tuo, alzati e gridalo!');
+    const g = w.l >= 4 ? 'A' : 'O';
+    if (mine.length) toast('PRIM' + g + ' ' + NAMES2[w.l] + '!!!', 'Cartella N. ' + mine.map(pad).join(', ') + ': è tu' + g.toLowerCase() + ', alzati e gridalo!');
     else toast(NAMES2[w.l] + '!', esc(joke(w)));
   });
   knownWins = knownWins.filter(k => ws.some(w => w.l + ':' + w.at === k));
@@ -258,22 +259,34 @@ function start() {
 
 $('join').addEventListener('submit', async e => {
   e.preventDefault();
-  const name = $('nm').value.trim().slice(0, 40);
-  if (!name) return;
-  try { await setDoc(doc(db, 'tombola_players', me), { k: KEY, name, t: Date.now() }); myName = name; start(); }
-  catch (err) { fail('PASS NON VALIDO', 'Il link o il QR non è quello giusto. Inquadra di nuovo il QR sul maxischermo.'); show('join', false); }
+  const name = $('nm').value.trim().slice(0, 40), btn = $('join').querySelector('button');
+  if (!name || !me) return;
+  btn.disabled = true;
+  try {
+    const ref = doc(db, 'tombola_players', me), p = await getDoc(ref);
+    if (!p.exists()) await setDoc(ref, { k: KEY, name, t: Date.now() });
+    myName = p.exists() ? p.data().name : name;
+  } catch (err) {
+    btn.disabled = false;
+    if (err && err.code === 'permission-denied') { fail('PASS NON VALIDO', 'Il link o il QR non è quello giusto. Inquadra di nuovo il QR sul maxischermo.'); show('join', false); }
+    else toast('RETE LENTA', 'Non sono riuscito a registrarti: riprova tra un attimo');
+    return;
+  }
+  start();
 });
 
+let handled = null;
 onAuthStateChanged(auth, async u => {
-  if (!u) return;
-  me = u.uid;
+  // entra come anonimo solo se il telefono non ha già un utente: così le cartelle restano sue anche ricaricando
+  if (!u) { signInAnonymously(auth).catch(() => fail('ERRORE', 'Accesso non riuscito. Controlla la connessione e ricarica la pagina.')); return; }
+  if (handled === u.uid) return;
+  handled = u.uid; me = u.uid;
   try {
     const p = await getDoc(doc(db, 'tombola_players', me));
     if (p.exists()) { myName = p.data().name; start(); }
     else { show('msg', false); show('join', true); $('nm').focus(); }
   } catch (err) { fail('ERRORE', 'Non riesco a collegarmi. Ricarica la pagina.'); }
 });
-signInAnonymously(auth).catch(() => fail('ERRORE', 'Accesso non riuscito. Ricarica la pagina.'));
 }
 </script>
 </body>

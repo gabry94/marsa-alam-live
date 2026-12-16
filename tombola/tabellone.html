@@ -392,8 +392,10 @@ else (async () => {
   ({ doc, getDoc, setDoc, deleteDoc, onSnapshot, collection, writeBatch } = F);
   app = A.initializeApp({apiKey:'AIzaSyDADSLyWEKacqG9ZOBFhqSiLKVQNh4g3Iw',authDomain:'travel-with-family-and-friends.firebaseapp.com',projectId:'travel-with-family-and-friends',messagingSenderId:'608137274712',appId:'1:608137274712:web:8ce0b0326fbe2a40a4712d'}); db = F.getFirestore(app);
   const auth = U.getAuth(app);
+  let handled = null;
   U.onAuthStateChanged(auth, async u => {
-    if (!u) return; me = u.uid;
+    if (!u) { U.signInAnonymously(auth).catch(() => live('ACCESSO NON RIUSCITO', false)); return; }
+    if (handled === u.uid) return; handled = u.uid; me = u.uid;
     try {
       const h = await getDoc(doc(db, 'tombola_hosts', me));
       if (!h.exists()) await setDoc(doc(db, 'tombola_hosts', me), { k: HK, t: Date.now() });
@@ -401,7 +403,6 @@ else (async () => {
       onSnapshot(collection(db, 'tombola_cards'), s => { cards = {}; s.forEach(d => cards[+d.id] = d.data()); if ($('pl').classList.contains('on')) renderPlayers(); $('plt').textContent = 'CARTELLE · ' + Object.keys(cards).length + '/60 PRESE'; });
     } catch (e) { live('CHIAVE DEL TABELLONE NON VALIDA', false); }
   });
-  U.signInAnonymously(auth).catch(() => live('ACCESSO NON RIUSCITO', false));
 })();
 
 }
