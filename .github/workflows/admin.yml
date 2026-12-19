@@ -6,7 +6,7 @@ on:
       act:
         description: 'Azione'
         type: choice
-        options: [add-traveler, remove-traveler, purge-test, clear-trip]
+        options: [add-traveler, remove-traveler, purge-test, clear-trip, valigia]
       uid:
         description: 'Codice utente (dalla scheda Live dell app)'
         required: false

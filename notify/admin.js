@@ -14,7 +14,7 @@ async function delTree(name) {
   await api(`https://firestore.googleapis.com/v1/${name}`, { method: 'DELETE' });
 }
 (async () => {
-  if (!/^[A-Za-z0-9]{20,40}$/.test(UID) && !['purge-test','clear-trip'].includes(ACT)) throw new Error('codice utente non valido');
+  if (!/^[A-Za-z0-9]{20,40}$/.test(UID) && !['purge-test','clear-trip','valigia'].includes(ACT)) throw new Error('codice utente non valido');
   if (ACT === 'add-traveler') {
     await api(`${DB}/travelers/${UID}`, { method: 'PATCH', body: JSON.stringify({ fields: { name: { stringValue: NAME }, who: { stringValue: WHO }, t: { integerValue: String(Date.now()) } } }) });
     console.log('Viaggiatore abilitato:', NAME, UID);
@@ -42,5 +42,23 @@ async function delTree(name) {
       if (docs.length < 300) break;
     }
     console.log('Documenti sincronizzati cancellati:', n);
+  } else if (ACT === 'valigia') {
+    // aggiunge alla lista Valigia le voci concordate in chat, saltando quelle già presenti
+    const VOCI = ['Dollari in contanti: 30 $ a testa per il visto + tagli piccoli per le mance', 'Filtro rosso e scheda della GoPro svuotata', 'Auricolari', 'Cerotti', '2 costumi a testa', 'Magliette, shorts e pantaloni lunghi', 'Giacca leggera antivento', 'Vestito elegante per il cenone del 24', 'Infradito e scarpe comode', 'Cappello e occhiali da sole', 'Doposole', 'Telo mare', 'Sacca stagna per la barca'];
+    const ex = new Set();
+    let tok = '';
+    for (;;) {
+      const r = await api(`${DB}/trip?pageSize=300${tok ? '&pageToken=' + tok : ''}`);
+      for (const d of r.documents || []) { const f = d.fields || {}; const k = f.k && f.k.stringValue || ''; if (k.startsWith('li/val/') && !(f.del && f.del.booleanValue)) { try { ex.add(JSON.parse(f.v.stringValue).t.trim().toLowerCase()); } catch (e) {} } }
+      tok = r.nextPageToken; if (!tok) break;
+    }
+    const now = Date.now(), writes = [];
+    VOCI.forEach((t, i) => {
+      if (ex.has(t.toLowerCase())) return;
+      const k = 'li/val/cv' + now.toString(36) + i;
+      writes.push({ update: { name: `projects/${PROJECT}/databases/(default)/documents/trip/${k.replace(/\//g, '~')}`, fields: { k: { stringValue: k }, v: { stringValue: JSON.stringify({ t, d: false }) }, t: { integerValue: String(now + i) }, by: { stringValue: 'G' }, del: { booleanValue: false } } }, updateTransforms: [{ fieldPath: 'st', setToServerValue: 'REQUEST_TIME' }] });
+    });
+    if (writes.length) await api(`${DB}:commit`, { method: 'POST', body: JSON.stringify({ writes }) });
+    console.log('Voci aggiunte alla Valigia:', writes.length, '- già presenti:', VOCI.length - writes.length);
   } else throw new Error('azione sconosciuta');
 })().catch(e => { console.error(e.message); process.exit(1); });
