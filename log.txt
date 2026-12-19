@@ -1,43 +1,4 @@
-2026-12-15T20:00:56.551Z all
-Config Auth non leggibile: 403 {"error":{"code":403,"message":"The caller does not have permission","status":"PERMISSION_DENIED"}}
-Regole compilate: projects/travel-with-family-and-friends/rulesets/8a94f6ac-867d-4bb8-a598-0800b14158ae
+2026-12-19T15:09:23.124Z wipe
+Dati della tombola cancellati: 68
+Regole compilate: projects/travel-with-family-and-friends/rulesets/0631748b-8219-4cd6-9faf-0b0130a29585
 Regole pubblicate su Firestore
-Regole compilate: projects/travel-with-family-and-friends/rulesets/85968bbc-bb39-4f9e-9cd5-55c1b1f602aa
-Regole pubblicate su Firestore
-Regole di prova attive
-Attendo la propagazione delle regole…
-Utenti di prova creati
-OK  parola sbagliata rifiutata -> 403
-OK  senza parola niente lettura cartelle -> 403
-OK  giocatore A entra -> 200
-OK  giocatore B entra -> 200
-OK  A non può entrare al posto di B -> 403
-OK  parola giocatore non vale per il tabellone -> 403
-OK  tabellone entra -> 200
-OK  il tabellone apre la partita -> 200
-OK  A prende la cartella 59 -> 200
-OK  B non può prendere la 59 -> 409
-OK  B non può segnare sulla 59 -> 403
-OK  A segna sulla 59 -> 200
-OK  A non può cambiare proprietario -> 403
-OK  cartella 61 non esiste -> 403
-OK  B legge le cartelle -> 200
-OK  B non scrive i numeri estratti -> 403
-OK  il tabellone scrive i numeri estratti -> 200
-OK  A legge i numeri estratti -> 200
-OK  a partita iniziata B non prende cartelle -> 403
-OK  a partita iniziata A non lascia la sua -> 403
-OK  a partita iniziata A segna ancora -> 200
-OK  il tabellone segna una cartella di carta -> 200
-OK  il tabellone libera la 59 -> 200
-OK  il tabellone azzera la partita -> 200
-OK  a partita azzerata B prende una cartella -> 200
-OK  a partita azzerata B lascia la sua -> 200
-OK  estraneo non legge la partita -> 403
-OK  le altre raccolte restano chiuse -> 403
-COLLAUDO SUPERATO
-Regole compilate: projects/travel-with-family-and-friends/rulesets/8869de43-1007-4211-9e12-df5812b64741
-Regole pubblicate su Firestore
-Regole definitive ripristinate
-Stato della partita ripristinato, dati di prova cancellati
-Utenti di prova cancellati: 400
