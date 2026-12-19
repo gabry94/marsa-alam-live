@@ -129,7 +129,7 @@ async function wipe() {
       say('Attendo la propagazione delle regole…'); await new Promise(r => setTimeout(r, 75000));
       try { await test(K); } finally { await deploy(); say('Regole definitive ripristinate'); await restore(keep, testUids); if (testUids.length) { const d = await call(`https://identitytoolkit.googleapis.com/v1/projects/${P}/accounts:batchDelete`, { method: 'POST', body: JSON.stringify({ localIds: testUids, force: true }) }); say('Utenti di prova cancellati:', d.ok ? testUids.length : d.status); } }
     }
-    if (ACT === 'wipe') await wipe();
+    if (ACT === 'wipe') { await wipe(); await deploy(); }
   } catch (e) { fails++; say('ERRORE:', e.message); }
   fs.writeFileSync('tombola-log.txt', new Date().toISOString() + ' ' + ACT + '\n' + log.join('\n') + '\n');
   if (fails) process.exit(1);

@@ -40,7 +40,7 @@ jobs:
         run: node tombola/admin/admin.js
         env:
           ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
-          ACT: ${{ inputs.act || (contains(github.event.head_commit.message, '[collaudo]') && 'all' || 'deploy') }}
+          ACT: ${{ inputs.act || (contains(github.event.head_commit.message, '[wipe]') && 'wipe' || (contains(github.event.head_commit.message, '[collaudo]') && 'all' || 'deploy')) }}
       - name: salva il resoconto
         if: always()
         run: |
