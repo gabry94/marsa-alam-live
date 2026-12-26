@@ -1,6 +1,8 @@
 // Job eseguito da GitHub Actions ogni 5 minuti.
 // - manda le notifiche push agli amici (nuove foto/video, commenti, chat)
 // - dopo il viaggio cancella le posizioni
+// I registri di Actions sono pubblici: qui si stampano solo conteggi e codici di errore,
+// mai nomi, testi, codici utente o dei dispositivi.
 // Credenziali: token temporaneo del service account "notifier" (nessuna chiave salvata).
 
 const PROJECT = 'travel-with-family-and-friends';
@@ -16,7 +18,7 @@ async function api(url, opt = {}) {
   const r = await fetch(url, { ...opt, headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json', ...(opt.headers || {}) } });
   const txt = await r.text();
   let body; try { body = txt ? JSON.parse(txt) : {}; } catch { body = { raw: txt }; }
-  if (!r.ok) { const e = new Error(`${r.status} ${url}\n${txt.slice(0, 500)}`); e.status = r.status; e.body = body; throw e; }
+  if (!r.ok) { const e = new Error(`HTTP ${r.status} ${(body.error && body.error.status) || ''}`.trim()); e.status = r.status; e.body = body; throw e; }
   return body;
 }
 
@@ -71,7 +73,7 @@ async function delDoc(name) { return api(`https://firestore.googleapis.com/v1/${
 
 // --- invio FCM ---
 async function send(token, title, body, tag) {
-  if (DRY) { console.log('[dry] →', token.slice(0, 12), title, '|', body); return true; }
+  if (DRY) { console.log('[dry] notifica di tipo', tag); return true; }
   try {
     await api(`https://fcm.googleapis.com/v1/projects/${PROJECT}/messages:send`, {
       method: 'POST',
@@ -143,7 +145,7 @@ async function main() {
         const ok = await send(tk, title, body, tag);
         if (ok === 'gone') gone.push(tk);
       }
-      console.log(`→ ${r.name || r._id}: ${title} (${Object.keys(r.list).length} disp.)`);
+      console.log(`→ 1 destinatario, tipo ${tag} (${Object.keys(r.list).length} disp.)`);
       if (gone.length && !DRY) {
         const mask = gone.map(g => `updateMask.fieldPaths=${encodeURIComponent('list.`' + g.replace(/`/g, '\\`') + '`')}`).join('&');
         await api(`${DB}/tokens/${r._id}?${mask}`, { method: 'PATCH', body: JSON.stringify({ fields: {} }) }).catch(e => console.error('pulizia token', e.message));
@@ -156,7 +158,8 @@ async function main() {
   // Posizioni: cancellate dopo il rientro
   if (now >= LOC_DELETE_AFTER) {
     const locs = await list('loc');
-    for (const l of locs) { if (!DRY) await delDoc(l._name); console.log('Posizione cancellata:', l._id); }
+    for (const l of locs) { if (!DRY) await delDoc(l._name); }
+    if (locs.length) console.log('Posizioni cancellate:', locs.length);
   }
 }
 
