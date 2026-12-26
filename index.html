@@ -276,7 +276,7 @@ function renderLoc() {
   const cards = [];
   ids.forEach(id => {
     const l = locs[id]; if (typeof l.lat !== 'number') return;
-    const w = initials(l, id), paused = !!l.paused;
+    const w = esc(initials(l, id)), paused = !!l.paused;
     const icon = L.divIcon({ className: '', html: `<div class="who-pin ${w} ${paused ? 'paused' : ''}">${w}</div>`, iconSize: [42, 42], iconAnchor: [21, 21] });
     if (!markers[id]) markers[id] = L.marker([l.lat, l.lng], { icon }).addTo(map);
     else { markers[id].setLatLng([l.lat, l.lng]); markers[id].setIcon(icon); }
