@@ -42,6 +42,4 @@ jobs:
         env:
           ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
           ACT: ${{ inputs.act }}
-          UID: ${{ inputs.uid }}
-          NAME: ${{ inputs.name }}
-          WHO: ${{ inputs.who }}
+          # uid, name e who non passano da qui: GitHub stamperebbe i valori nei registri pubblici

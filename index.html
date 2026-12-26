@@ -283,7 +283,7 @@ function renderLoc() {
     markers[id].bindPopup(`<b>${esc(l.name)}</b><br>${paused ? 'Posizione in pausa' : 'Aggiornata ' + ago(l.t)}`);
     cards.push(`<div class="loccard"><div class="av" style="background:${w === 'A' ? 'var(--sun)' : 'var(--turq)'}">${w}</div>
       <div class="t"><b>${esc(l.name || 'Viaggiatore')}</b><span class="small mute">${paused ? '⏸ ha messo in pausa la posizione · ultima ' + ago(l.t) : 'aggiornata ' + ago(l.t) + (l.acc ? ` · ±${Math.round(l.acc)} m` : '')}</span></div>
-      <button class="go" data-id="${id}">Vedi</button></div>`);
+      <button class="go" data-id="${esc(id)}">Vedi</button></div>`);
   });
   $('#loccards').innerHTML = cards.length ? cards.join('') : `<div class="loccard"><div class="t"><b>Ancora nessuna posizione</b><span class="small mute">Apparirà quando partono (22 dicembre).</span></div></div>`;
   $('#loccards').querySelectorAll('.go').forEach(b => b.onclick = () => { const l = locs[b.dataset.id]; map.setView([l.lat, l.lng], 15); markers[b.dataset.id].openPopup(); });
@@ -310,7 +310,7 @@ function renderFeed() {
     if (d !== lastDay) { html += `<div class="dayhead">${esc(d)}</div>`; lastDay = d; }
     const likes = Object.keys(p.likes || {}).length;
     const badge = p.type === 'video' ? `▶ ${p.dur ? Math.round(p.dur) + 's' : 'video'}` : p.type === 'yt' ? '▶ YouTube' : '';
-    html += `<button class="tile" data-id="${p.id}">${p.thumb ? `<img loading="lazy" src="${esc(p.thumb)}" alt="">` : ''}
+    html += `<button class="tile" data-id="${esc(p.id)}">${p.thumb ? `<img loading="lazy" src="${esc(p.thumb)}" alt="">` : ''}
       ${badge ? `<span class="badge">${badge}</span>` : ''}
       <div class="meta"><span class="by">${esc(p.name)}${p.caption ? ' · ' + esc(p.caption) : ''}</span>${likes ? `♥ ${likes}` : ''}</div></button>`;
   });
@@ -365,7 +365,7 @@ async function openViewer(p) {
   cmtUnsub = onSnapshot(query(collection(db, 'posts', p.id, 'comments'), orderBy('t')), s => {
     const cs = s.docs.map(d => ({ id: d.id, ...d.data() }));
     $('#v-ccount').textContent = cs.length ? `${cs.length} ${cs.length === 1 ? 'commento' : 'commenti'}` : 'Nessun commento';
-    $('#v-cmts').innerHTML = cs.map(c => `<div class="cmt"><div class="h"><b>${esc(c.name)}</b><span>${ago(c.t)}</span>${(c.uid === me.uid || isTraveler) ? `<button class="del" data-id="${c.id}">Elimina</button>` : ''}</div>${esc(c.text)}</div>`).join('');
+    $('#v-cmts').innerHTML = cs.map(c => `<div class="cmt"><div class="h"><b>${esc(c.name)}</b><span>${ago(c.t)}</span>${(c.uid === me.uid || isTraveler) ? `<button class="del" data-id="${esc(c.id)}">Elimina</button>` : ''}</div>${esc(c.text)}</div>`).join('');
     $('#v-cmts').querySelectorAll('.del').forEach(b => b.onclick = async () => { if (confirmInline(b)) await deleteDoc(doc(db, 'posts', p.id, 'comments', b.dataset.id)).catch(() => toast('Non riesco a eliminarlo')); });
   });
   history.pushState({ v: 1 }, '');
@@ -411,7 +411,7 @@ function watchChat() {
       const d = dayLabel(m.t);
       if (d !== lastDay) { html += `<div class="small mute" style="text-align:center;margin:8px 0">${esc(d)}</div>`; lastDay = d; }
       const mine = m.uid === me.uid;
-      html += `<div class="msg ${mine ? 'me' : ''}" data-id="${m.id}" data-del="${mine || isTraveler ? 1 : ''}">${mine ? '' : `<div class="n">${esc(m.name)}</div>`}${esc(m.text)}<div class="tm">${hm(m.t)}</div></div>`;
+      html += `<div class="msg ${mine ? 'me' : ''}" data-id="${esc(m.id)}" data-del="${mine || isTraveler ? 1 : ''}">${mine ? '' : `<div class="n">${esc(m.name)}</div>`}${esc(m.text)}<div class="tm">${hm(m.t)}</div></div>`;
     });
     box.innerHTML = html || '<div class="empty">Nessun messaggio. Scrivi tu il primo! 👋</div>';
     if (atEnd || curTab() === 'chat') box.scrollTop = box.scrollHeight;
