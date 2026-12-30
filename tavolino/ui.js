@@ -1,5 +1,7 @@
 'use strict';
 const $ = q => document.querySelector(q), N = window.Native || null;
+/* prima apertura dopo l'aggiornamento dell'app: riprende nome, preferenze e partite salvate */
+if (N && N.old) try { const o = JSON.parse(N.old() || '{}'); for (const k in o) if (localStorage.getItem(k) === null) localStorage.setItem(k, o[k]); } catch (e) { }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const store = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } } };
 const GAMES = {
@@ -75,7 +77,6 @@ function home() {
     else l = p('Due telefoni, via Bluetooth', 'Funziona anche in aereo. Uno apre il tavolo, l’altro si unisce.', `<div class="row">${bt('host', 'Apri il tavolo', 'p')}${bt('join', 'Unisciti')}</div>`);
   } else if (mode === 'net' && role === 'host') l = `<div class="link"><b>Il tuo tavolo: <span class="code">${esc(Net.code)}</span></b><p>${Object.keys(peers).length ? `${seated()}. Scegli un gioco.` : 'Manda l’invito agli altri. Quando entrano li vedi qui.'}</p><div class="row">${bt('invite', 'Invita', 'p')}${bt('unlink', 'Chiudi tavolo')}</div>${talk()}</div>`;
   else if (mode === 'net' && role === 'guest') l = p(`Tavolo di ${esc(peer)}`, link ? `${seated()}. Il gioco lo sceglie ${esc(peer)} e si apre qui da solo.` : `${esc(peer)} si è allontanato. Appena torna, riprendete da qui.`, bt('unlink', 'Lascia il tavolo') + talk());
-  else if (N) l = p('Con gli amici, via internet', 'Si gioca dal browser, anche con chi ha un iPhone.', window.SITE ? bt('site', 'Apri Tavolino online', 'p') : '');
   else l = Net.home();
   const art = { uno: [7, 100, 60], scopa: [6, 19, 28], burraco: [104, 11, 40], scala: [10, 11, 12], poker: [39, 38, 13] }, seg = [['solo', 'Da solo', 'contro i bot'], ...(N ? [['vicini', 'Vicini', 'Bluetooth']] : []), ['lontani', N ? 'Lontani' : 'Con amici', 'internet']];
   $('#app').className = 'home';
@@ -143,7 +144,8 @@ function nextHand() {
 /* ---------- bluetooth ---------- */
 const send = o => mode === 'net' ? Net.host(o) : N && N.send(JSON.stringify(o));
 window.onBt = (ev, d) => {
-  if (ev === 'back') { if ($('#sheet').classList.contains('on')) { if (sheetX) sheetX(); return; } if (V) return menu(); N.exit(); return; }
+  if (ev === 'link') { if (Net.link) Net.link(); return; }
+  if (ev === 'back') { if ($('#zoom')) return $('#zoom').remove(); if (Net.chat && Net.chat.isOpen()) return Net.chat.close(); if ($('#sheet').classList.contains('on')) { if (sheetX) sheetX(); return; } if (V) return menu(); N.exit(); return; }
   if (ev === 'bt') { if (d === 'on') { const f = after; after = null; if (f) f(); } else if (d === 'denied') sheet(`<h2>Serve il permesso Bluetooth</h2><p>Si chiama "Dispositivi nelle vicinanze". Attivalo nelle impostazioni dell’app per giocare in due.</p><div class="row"><button class="btn p" data-a="appset">Apri impostazioni</button></div>`); else toast('Bluetooth spento'); return; }
   if (ev === 'resume') { if ($('#devs')) join(); return; }
   if (ev === 'up') { link = true; trying = ''; peer = d || 'Altro telefono'; send({ t: 'hello', name }); if (role === 'host') { peers = { bt: { name: peer, on: true } }; subs = {}; } if (N.buzz) N.buzz(); if (!V) home(); else show(V); return; }
@@ -326,7 +328,7 @@ document.addEventListener('click', e => {
     resume: () => { S = saved(d.g); if (!S) return home(); closeSheet(); S.rem = S.rem || {}; S.say = S.say || Array(S.n).fill(0).map(() => []); S.sayP = S.sayP ?? -1; subs = {}; for (const p in S.rem) { const x = peers[S.rem[p]]; if (x) S.names[p] = x.name; else if (role !== 'host') subs[p] = true; } changed(); },
     menu, x: closeSheet, leaveq: () => sheet(`<h2>Lasci il tavolo di ${esc(peer)}?</h2><p>Al tuo posto può giocare un bot.</p><div class="row"><button class="btn" data-a="quit">Lascia</button><button class="btn p" data-a="x">Resto</button></div>`),
     quit: () => { clearTimeout(overT); if (role === 'guest') { V = null; return unlink(); } clearTimeout(botT); toAll({ t: 'home' }); S = null; home(); },
-    sub: () => { subs[d.p] = true; show(V); tick(); }, site: () => N.open(window.SITE), invite: () => Net.invite(), peek: () => { hideOver = true; closeSheet(); }, results: () => { hideOver = false; overSheet(V); }, next: () => { closeSheet(); nextHand(); }, rematch,
+    sub: () => { subs[d.p] = true; show(V); tick(); }, invite: () => Net.invite(), peek: () => { hideOver = true; closeSheet(); }, results: () => { hideOver = false; overSheet(V); }, next: () => { closeSheet(); nextHand(); }, rematch,
     draw: () => mine && act({ t: 'draw' }), pass: () => act({ t: 'pass' }), col: () => { closeSheet(); act({ t: 'play', c: +d.c, color: +d.v }); },
     play: () => { const c = [...sel][0], o = E.caps(c, V.table); act({ t: 'play', c, take: o[optI] || [] }); }, sort: () => { sortBy = d.v; store.set('sort', sortBy); show(V); }, clear: () => { sel.clear(); show(V); },
     deck: () => mine && V.phase === 'draw' && act({ t: 'draw', from: 'deck' }), pile: () => { if (!mine || V.phase !== 'draw') return; act({ t: 'draw', from: 'pile' }); },
@@ -346,4 +348,4 @@ function tapCard(c) {
   sel.has(c) ? sel.delete(c) : sel.add(c); show(v);
 }
 addEventListener('resize', () => { if (V) show(V); });
-if (N) home(); else { home(); const x = document.createElement('script'); x.src = 'online.bundle.js'; x.onerror = () => { Net.fail = true; home(); }; document.body.append(x); }
+{ home(); const x = document.createElement('script'); x.src = 'online.bundle.js'; x.onerror = () => { Net.fail = true; home(); }; document.body.append(x); }
