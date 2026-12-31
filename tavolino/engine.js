@@ -543,6 +543,73 @@ games.poker = {
   }
 };
 
+/* ----------------------------------------------------- Sette e mezzo */
+/* punti contati in mezzi: figure 1, asso 2 … sette 14, traguardo 15. La matta è il re di denari */
+const MATTA = 9, v7 = c => cR(c) > 7 ? 1 : cR(c) * 2;
+const pt7 = h => { const t = sum(h.filter(c => c !== MATTA).map(v7)); if (!h.includes(MATTA)) return t; const r = 15 - t; return t + (r >= 2 ? Math.min(14, r - r % 2) : 1); };
+const f7 = x => (x >> 1 || !x ? String(x >> 1) : '') + (x & 1 ? '½' : '');
+const real7 = h => h.length === 2 && pt7(h) === 15;
+games.sette = {
+  init(s) { s.stacks = Array(s.n).fill(500); s.scores = s.stacks; s.banker = s.first % s.n; s.turns = 0; },
+  deal(s) {
+    const live = q => s.stacks[q] > 0;
+    if (!live(s.banker)) { s.banker = nxt(s, s.banker, live); s.turns = 0; }
+    s.deck = shuffle(range(40)); s.out = range(s.n).map(q => !live(q)); s.hands = range(s.n).map(q => live(q) ? [s.deck.pop()] : []);
+    s.bets = Array(s.n).fill(0); s.open = Array(s.n).fill(false); s.st = Array(s.n).fill(''); s.net = Array(s.n).fill(0); s.phase = 'bet'; s.turn = nxt(s, s.banker, live);
+  },
+  /* il prossimo a giocare; per ultimo il banco, che scopre la sua carta */
+  go(s) {
+    const q = nxt(s, s.turn, x => !s.out[x]);
+    if (q !== s.banker) { s.turn = q; s.phase = 'bet'; return; }
+    s.turn = q; if (!s.st.includes('sta')) return this.end(s);
+    s.open[q] = true; s.phase = 'play'; log(s, `§${q} scopre ${scNm(s.hands[q][0])}`);
+  },
+  act(s, p, a) {
+    const h = s.hands[p], bk = p === s.banker;
+    if (s.phase === 'bet') {
+      if (a.t !== 'bet') return 'Prima punta';
+      const max = Math.min(100, s.stacks[p]), x = Math.floor(+a.x || 0); if (x < Math.min(10, max) || x > max) return `Puoi puntare da ${Math.min(10, max)} a ${max}`;
+      s.bets[p] = x; s.phase = 'play'; log(s, `§${p} punta ${x} fiches`); return;
+    }
+    if (a.t === 'hit') {
+      const c = s.deck.pop(); h.push(c); const x = pt7(h); log(s, `§${p} chiede carta: ${scNm(c)}`);
+      if (x > 15) { s.open[p] = true; s.st[p] = 'sballa'; log(s, `§${p} sballa con ${f7(x)}`); if (bk) return this.end(s); this.pay(s, p, s.banker, s.bets[p]); return this.go(s); }
+      if (x < 15) return;
+      if (real7(h) || bk) s.open[p] = true; log(s, real7(h) ? `§${p} fa SETTE E MEZZO reale!` : bk ? `§${p} fa SETTE E MEZZO!` : `§${p} sta`);
+    } else if (a.t === 'stay') log(s, `§${p} sta${bk ? ` a ${f7(pt7(h))}` : ''}`); else return 'Mossa non valida';
+    s.st[p] = 'sta'; if (bk) return this.end(s); this.go(s);
+  },
+  pay(s, a, b, x) { x = Math.min(x, s.stacks[a]); s.stacks[a] -= x; s.stacks[b] += x; s.net[a] -= x; s.net[b] += x; },
+  /* chi vince contro il banco: a pari punti vince il banco, il reale batte il sette e mezzo normale */
+  wins(h, b) { const x = pt7(h), y = pt7(b); return y > 15 || x > y || (x === y && real7(h) && !real7(b)); },
+  end(s) {
+    const b = s.banker, B = s.hands[b], y = pt7(B), ord = range(s.n - 1).map(i => (b + 1 + i) % s.n).filter(q => s.st[q] === 'sta'), played = ord.length > 0, w = ord.filter(q => this.wins(s.hands[q], B));
+    ord.filter(q => !w.includes(q)).forEach(q => this.pay(s, q, b, s.bets[q])); w.forEach(q => this.pay(s, b, q, s.bets[q] * (real7(s.hands[q]) ? 2 : 1)));
+    ord.forEach(q => s.open[q] = true);
+    const desc = q => q === b && !played ? 'Non ha giocato' : pt7(s.hands[q]) > 15 ? `Sballa con ${f7(pt7(s.hands[q]))}` : f7(pt7(s.hands[q])) + (real7(s.hands[q]) ? ' reale' : '');
+    s.over = { title: !played ? 'Hanno sballato tutti: vince il banco' : y > 15 ? `Il banco sballa con ${f7(y)}` : `Il banco fa ${f7(y)}${real7(B) ? ' reale' : ''}`,
+      rows: range(s.n).filter(q => !s.out[q]).map(q => ({ p: [q], cells: [[q === b ? 'Banco' : 'Mano', desc(q)]], cards: s.open[q] ? s.hands[q].slice() : null, d: s.net[q], tot: s.stacks[q] })) };
+    log(s, s.over.title); s.was = b;
+    const live = q => s.stacks[q] > 0, al = range(s.n).filter(live), re = w.find(q => real7(s.hands[q]));
+    if (re !== undefined) { s.banker = re; s.turns = 0; } else if (++s.turns >= 3) { s.banker = nxt(s, b, live); s.turns = 0; }
+    if (al.length === 1 || !al.some(q => s.humans.includes(q)) || (s.target && s.round >= s.target)) { const m = Math.max(...s.stacks); s.winner = range(s.n).filter(q => s.stacks[q] === m); }
+  },
+  /* usa solo la propria mano e le carte scoperte */
+  bot(s, p) {
+    const h = s.hands[p], x = pt7(h), b = s.banker, seen = new Set(h); s.hands.forEach((o, q) => { if (q !== p) (s.open[q] ? o : o.slice(1)).forEach(c => seen.add(c)); });
+    const rest = range(40).filter(c => !seen.has(c));
+    if (s.phase === 'bet') { const f = h[0] === MATTA ? 100 : x >= 13 ? 80 : x >= 11 ? 50 : x === 1 ? 50 : x >= 8 ? 20 : 30, m = Math.min(100, s.stacks[p]); return { t: 'bet', x: Math.min(m, Math.max(Math.min(10, m), Math.min(Math.round((f + rnd(3) * 10 - 10) / 10) * 10, Math.ceil(s.stacks[p] / 30) * 10))) }; }
+    if (p !== b) { const bust = rest.filter(c => pt7(h.concat(c)) > 15).length / rest.length; return { t: bust < (x >= 10 ? .3 : .47) ? 'hit' : 'stay' }; }
+    const opp = range(s.n).filter(q => q !== b && s.st[q] === 'sta'); let stay = 0, hit = 0;
+    for (let i = 0; i < 160; i++) {
+      const d = shuffle(rest.slice()), nx = h.concat(d.pop());
+      for (const q of opp) { const up = s.open[q] ? s.hands[q] : s.hands[q].slice(1); let full = up; if (!s.open[q]) { const k = d.findIndex(c => { const z = pt7(up.concat(c)); return z <= 15 && (z >= 8 || up.length === 0); }); full = up.concat(k >= 0 ? d[k] : d[0]); } const m = s.bets[q] * (real7(full) ? 2 : 1); stay += this.wins(full, h) ? -m : s.bets[q]; hit += this.wins(full, nx) ? -m : s.bets[q]; }
+    }
+    return { t: hit > stay ? 'hit' : 'stay' };
+  },
+  view(s, v, p) { v.hands = s.hands.map((h, q) => q === p || s.open[q] ? h.slice() : h.length); v.up = s.hands.map((h, q) => s.open[q] || q === p ? h.slice() : h.slice(1)); v.maxH = s.target; v.target = 0; }
+};
+
 /* --------------------------------------------------------- comune */
 const api = {
   create(o) { const s = { g: o.g, n: o.n, names: o.names, humans: o.humans, target: o.target || 0, round: 1, first: rnd(o.n), log: [], say: Array(o.n).fill(0).map(() => []), sayP: -1, over: null, winner: null, seq: 0 }; games[o.g].init(s); games[o.g].deal(s); return s; },
@@ -553,7 +620,7 @@ const api = {
     const v = clone(s); v.me = p; v.hands = s.hands.map((h, q) => q === p ? h.slice() : h.length); v.deck = s.deck.length; delete v.pots; delete v.humans;
     games[s.g].view(s, v, p); return v;
   },
-  shuffle, U, COL, R, S, isJ, isW, cR, cS, caps, pr, ps, arrB, arr40, split40, val40, add40, ev, evName, games, team
+  shuffle, U, COL, R, S, isJ, isW, cR, cS, caps, pr, ps, arrB, arr40, split40, val40, add40, ev, evName, pt7, f7, real7, games, team
 };
 if (typeof module !== 'undefined') module.exports = api; else root.E = api;
 })(this);
