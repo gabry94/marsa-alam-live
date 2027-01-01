@@ -1,0 +1,178 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function uid() { return request.auth.uid; }
+    function traveler() { return signedIn() && exists(/databases/$(database)/documents/travelers/$(uid())); }
+    function viewer() {
+      return signedIn() && request.auth.token.email != null && request.auth.token.email_verified == true
+        && exists(/databases/$(database)/documents/viewers/$(request.auth.token.email.lower()));
+    }
+    function member() { return traveler() || viewer(); }
+    function onlyChanged(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
+
+    // Gabriele e Alessia: documenti creati solo dalla console
+    match /travelers/{id} { allow read: if member(); allow write: if false; }
+
+    // Lista degli amici autorizzati (id = email in minuscolo)
+    match /viewers/{email} {
+      allow read: if traveler() || (viewer() && email == request.auth.token.email.lower());
+      allow create, update, delete: if traveler();
+    }
+
+    // Ultima posizione di ciascun viaggiatore
+    match /loc/{who} {
+      allow read: if member();
+      allow write: if traveler() && who == uid();
+    }
+
+    // Foto e video
+    match /posts/{id} {
+      allow read: if member();
+      allow create: if traveler() && request.resource.data.by == uid();
+      allow delete: if traveler();
+      allow update: if traveler()
+        || (member() && onlyChanged(['likes'])
+            && request.resource.data.likes.diff(resource.data.get('likes', {})).affectedKeys().hasOnly([uid()]));
+      match /parts/{n} {
+        allow read: if member();
+        allow write: if traveler();
+      }
+      match /comments/{c} {
+        allow read: if member();
+        allow create: if member() && request.resource.data.uid == uid()
+          && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 1000;
+        allow delete: if traveler() || (member() && resource.data.uid == uid());
+      }
+    }
+
+    // Lettura di tutti i commenti insieme (notifiche nell'app dei viaggiatori)
+    match /{path=**}/comments/{c} { allow read: if member(); }
+
+    // Chat di gruppo
+    match /chat/{id} {
+      allow read: if member();
+      allow create: if member() && request.resource.data.uid == uid()
+        && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 2000;
+      allow delete: if traveler() || (member() && resource.data.uid == uid());
+    }
+
+    // Dati del viaggio sincronizzati tra i due telefoni (spese, liste, gite, note…): solo viaggiatori
+    match /trip/{k} { allow read, write: if traveler(); }
+
+    // Token per le notifiche e preferenze: ognuno vede e scrive solo il proprio
+    match /tokens/{who} {
+      allow read, write: if member() && who == uid();
+    }
+
+    // ---------------------------------------------------------------- Tavolino
+    // Entra solo chi è nella lista (id = email in minuscolo) con email verificata.
+    // Se t_config/access.google è true basta un account Google qualsiasi.
+    function tMail() { return signedIn() && request.auth.token.email != null && request.auth.token.email_verified == true; }
+    function tGoogle() {
+      return tMail() && request.auth.token.firebase.sign_in_provider == 'google.com'
+        && exists(/databases/$(database)/documents/t_config/access)
+        && get(/databases/$(database)/documents/t_config/access).data.google == true;
+    }
+    function tPlayer() {
+      return traveler() || (tMail() && exists(/databases/$(database)/documents/t_users/$(request.auth.token.email.lower()))) || tGoogle();
+    }
+    function tRoom(code) { return get(/databases/$(database)/documents/t_rooms/$(code)).data; }
+    function tMember(code) { return exists(/databases/$(database)/documents/t_rooms/$(code)/members/$(uid())); }
+
+    match /t_users/{email} { allow read, delete: if traveler(); allow create, update: if traveler() && email == email.lower(); }
+    match /t_config/access { allow read: if tPlayer(); allow write: if traveler() && request.resource.data.google is bool; }
+
+    match /t_rooms/{code} {
+      // niente elenco dei tavoli: serve il codice
+      allow get: if tPlayer();
+      allow create: if tPlayer() && code.matches('^[A-Z2-9]{5}$') && request.resource.data.host == uid();
+      allow update: if signedIn() && resource.data.host == uid() && request.resource.data.host == uid();
+      allow delete: if signedIn() && resource.data.host == uid();
+
+      match /members/{who} {
+        allow read: if signedIn() && (who == uid() || tRoom(code).host == uid());
+        allow create, update: if tPlayer() && who == uid() && request.resource.data.name is string && request.resource.data.name.size() <= 20
+          && exists(/databases/$(database)/documents/t_rooms/$(code));
+        allow delete: if signedIn() && (who == uid() || tRoom(code).host == uid());
+      }
+      // la mano di ciascuno: la scrive chi ospita, la legge solo il diretto interessato
+      match /views/{who} {
+        allow get: if signedIn() && who == uid();
+        allow write: if signedIn() && tRoom(code).host == uid();
+      }
+      // le mosse: le scrive il giocatore, le legge chi ospita
+      match /acts/{who} {
+        allow read: if signedIn() && tRoom(code).host == uid();
+        allow create, update: if signedIn() && who == uid() && tMember(code) && request.resource.data.m is string && request.resource.data.m.size() < 3000;
+        allow delete: if signedIn() && tRoom(code).host == uid();
+      }
+
+      // chat del tavolo: la usa solo chi è seduto
+      function tIn() { return signedIn() && (tRoom(code).host == uid() || tMember(code)); }
+      function tMine() { return request.resource.data.from == uid() && request.resource.data.ts == request.time; }
+      match /chat/{id} {
+        allow read: if tIn();
+        allow create: if tIn() && tMine() && request.resource.data.keys().hasOnly(['from', 'name', 'k', 'x', 'd', 'ts'])
+          && request.resource.data.name is string && request.resource.data.name.size() <= 20 && request.resource.data.x is string && request.resource.data.d is number
+          && ((request.resource.data.k == 't' && request.resource.data.x.size() <= 1000) || (request.resource.data.k in ['i', 'a'] && request.resource.data.x.size() <= 900000));
+        allow delete: if signedIn() && (resource.data.from == uid() || tRoom(code).host == uid());
+      }
+      // voce dal vivo: chi è collegato e gli inviti fra telefoni, letti solo dal destinatario
+      match /voice/{who} {
+        allow read: if tIn();
+        allow create, update: if tIn() && who == uid() && request.resource.data.name is string && request.resource.data.name.size() <= 20 && request.resource.data.sid is string && request.resource.data.sid.size() <= 20;
+        allow delete: if signedIn() && (who == uid() || tRoom(code).host == uid());
+      }
+      match /sig/{id} {
+        allow read: if signedIn() && (resource.data.to == uid() || tRoom(code).host == uid());
+        allow create: if tIn() && tMine() && request.resource.data.to is string && request.resource.data.m is string && request.resource.data.m.size() < 20000;
+        allow delete: if signedIn() && (resource.data.to == uid() || resource.data.from == uid() || tRoom(code).host == uid());
+      }
+    }
+
+    // ---------------------------------------------------------------- Diving Tycoon
+    // Giocatori anonimi. Vedono un gruppo solo se ne conoscono il codice; ognuno scrive solo la propria scheda.
+    function dSea(s) { return s in ['rosso', 'med', 'mald', 'gala', 'isl']; }
+    function dNome(n) { return n is string && n.size() >= 3 && n.size() <= 24 && n.matches("^[A-Za-zÀ-ÖØ-öø-ÿ0-9 '’.-]+$"); }
+    function dInt(v, a, b) { return v is int && v >= a && v <= b; }
+    function dMe(d) {
+      return d.keys().hasOnly(['n', 'b', 'l', 's', 'w', 'c', 'sp', 'msg', 'mt', 'ts']) && d.keys().hasAll(['n', 'b', 'l', 's', 'w', 'c', 'ts'])
+        && dNome(d.n) && d.n.size() <= 18 && d.b is string && d.b.matches('^[0-7]-[0-7]$') && dInt(d.l, 1, 20) && dSea(d.s) && dInt(d.w, 0, 9999) && dInt(d.c, 0, 20000)
+        && dInt(d.sp, 0, 500) && dInt(d.msg, -1, 20) && d.mt is int && d.ts is int;
+    }
+    function dOld() { return resource.data; }
+    function dNew() { return request.resource.data; }
+    function dDiff() { return dNew().m.diff(dOld().m); }
+    function dSelf() {
+      return onlyChanged(['m']) && dDiff().affectedKeys().hasOnly([uid()])
+        && (!(uid() in dNew().m) || (dMe(dNew().m[uid()]) && (uid() in dOld().m || (dOld().m.size() < 20 && !(uid() in dOld().bl)))));
+    }
+    function dBoss() {
+      return dOld().own == uid() && onlyChanged(['m', 'bl', 'own']) && dDiff().addedKeys().size() == 0 && dDiff().changedKeys().size() == 0
+        && dNew().own in dNew().m && dNew().bl is list && dNew().bl.size() <= 50;
+    }
+    match /d_groups/{code} {
+      allow get: if signedIn();
+      allow create: if signedIn() && code.matches('^[A-Z2-9]{6}$') && dNew().keys().hasOnly(['n', 'own', 'ts', 'bl', 'm']) && dNome(dNew().n) && dNew().own == uid()
+        && dNew().ts is int && dNew().bl is list && dNew().bl.size() == 0 && dNew().m is map && dNew().m.keys().hasOnly([uid()]) && dMe(dNew().m[uid()]);
+      allow update: if signedIn() && (dSelf() || dBoss());
+      allow delete: if signedIn() && dOld().own == uid() && dOld().m.size() <= 1;
+      // ospiti in arrivo: al massimo 3 in attesa per ogni coppia di diving
+      match /box/{id} {
+        allow read, delete: if signedIn() && resource.data.t == uid();
+        allow create: if signedIn() && dNew().keys().hasOnly(['f', 't', 'k', 'n', 's', 'ts']) && dNew().f == uid() && dNew().t is string && dNew().t != uid()
+          && id in [uid() + '_' + dNew().t + '_0', uid() + '_' + dNew().t + '_1', uid() + '_' + dNew().t + '_2'] && dNew().k == 'e' && dInt(dNew().n, 1, 24) && dSea(dNew().s) && dNew().ts is int
+          && get(/databases/$(database)/documents/d_groups/$(code)).data.m.keys().hasAll([uid(), dNew().t]);
+      }
+    }
+    // Segnalazioni: si leggono solo dalla console
+    match /d_reports/{id} {
+      allow create: if signedIn() && dNew().keys().hasOnly(['by', 'on', 'g', 'n', 'y', 'ts']) && dNew().by == uid() && dNew().on is string && dNew().on.size() <= 64
+        && dNew().g is string && dNew().g.size() <= 6 && dNew().n is string && dNew().n.size() <= 24 && dNew().y in ['nome', 'comportamento', 'altro'] && dNew().ts is int;
+    }
+
+    // Tutto il resto: chiuso (il job delle notifiche usa il service account, che non passa da qui)
+    match /{document=**} { allow read, write: if false; }
+  }
+}
