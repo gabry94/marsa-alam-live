@@ -137,9 +137,9 @@ service cloud.firestore {
     function dNome(n) { return n is string && n.size() >= 3 && n.size() <= 24 && n.matches("^[A-Za-zÀ-ÖØ-öø-ÿ0-9 '’.-]+$"); }
     function dInt(v, a, b) { return v is int && v >= a && v <= b; }
     function dMe(d) {
-      return d.keys().hasOnly(['n', 'b', 'l', 's', 'w', 'c', 'sp', 'msg', 'mt', 'ts']) && d.keys().hasAll(['n', 'b', 'l', 's', 'w', 'c', 'ts'])
+      return d.keys().hasOnly(['n', 'b', 'l', 's', 'w', 'c', 'sp', 'msg', 'mt', 'ts', 'da']) && d.keys().hasAll(['n', 'b', 'l', 's', 'w', 'c', 'ts'])
         && dNome(d.n) && d.n.size() <= 18 && d.b is string && d.b.matches('^[0-7]-[0-7]$') && dInt(d.l, 1, 20) && dSea(d.s) && dInt(d.w, 0, 9999) && dInt(d.c, 0, 20000)
-        && dInt(d.sp, 0, 500) && dInt(d.msg, -1, 20) && d.mt is int && d.ts is int;
+        && dInt(d.sp, 0, 500) && dInt(d.msg, -1, 20) && d.mt is int && d.ts is int && (!('da' in d) || (d.da is string && d.da.size() <= 64));
     }
     function dOld() { return resource.data; }
     function dNew() { return request.resource.data; }
@@ -165,6 +165,14 @@ service cloud.firestore {
           && id in [uid() + '_' + dNew().t + '_0', uid() + '_' + dNew().t + '_1', uid() + '_' + dNew().t + '_2'] && dNew().k == 'e' && dInt(dNew().n, 1, 24) && dSea(dNew().s) && dNew().ts is int
           && get(/databases/$(database)/documents/d_groups/$(code)).data.m.keys().hasAll([uid(), dNew().t]);
       }
+    }
+    // Link di invito: lo crea solo chi è nel gruppo, vale al massimo 7 giorni, lo annulla chi l'ha fatto o il capogruppo
+    match /d_inv/{id} {
+      allow get: if signedIn() && (resource.data.exp > request.time.toMillis() || resource.data.by == uid());
+      allow create: if signedIn() && id.matches('^[A-Z2-9]{12}$') && dNew().keys().hasOnly(['g', 'by', 'exp']) && dNew().by == uid() && dNew().g is string && dNew().g.matches('^[A-Z2-9]{6}$')
+        && dNew().exp is int && dNew().exp > request.time.toMillis() && dNew().exp <= request.time.toMillis() + 608400000
+        && uid() in get(/databases/$(database)/documents/d_groups/$(dNew().g)).data.m;
+      allow delete: if signedIn() && (resource.data.by == uid() || get(/databases/$(database)/documents/d_groups/$(resource.data.g)).data.own == uid());
     }
     // Segnalazioni: si leggono solo dalla console
     match /d_reports/{id} {
