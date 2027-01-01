@@ -1,0 +1,25 @@
+{
+ "rewrites": [
+  {
+   "glob": "/i/**",
+   "path": "/index.html"
+  }
+ ],
+ "headers": [
+  {
+   "glob": "/.well-known/assetlinks.json",
+   "headers": {
+    "Content-Type": "application/json",
+    "Access-Control-Allow-Origin": "*"
+   }
+  },
+  {
+   "glob": "**",
+   "headers": {
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+    "X-Frame-Options": "DENY"
+   }
+  }
+ ]
+}

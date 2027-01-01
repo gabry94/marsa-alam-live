@@ -5,7 +5,7 @@ const nasc = x => x.replace(/[\w.+-]+@[\w.-]+/g, '<email>');
 const file = f => fs.readFileSync(__dirname + '/../' + f, 'utf8').trim();
 (async () => {
   const rel = await api('GET', `projects/${P}/releases/cloud.firestore`), live = (await api('GET', rel.rulesetName)).source.files[0].content.trim(), nuove = file('firestore.rules'), prima = file('firestore.rules.prima');
-  console.log(live === nuove ? 'STATO: Tavolino già pubblicato' : live === prima ? 'STATO: attive le regole del viaggio, come previsto' : 'STATO: le regole attive sono DIVERSE da quelle nel repository');
+  console.log(live === nuove ? 'STATO: le regole del repository sono già attive' : live === prima ? 'STATO: attive le regole precedenti, come previsto' : 'STATO: le regole attive sono DIVERSE da quelle nel repository');
   if (live !== nuove && live !== prima) { const a = new Set(prima.split('\n')), l = new Set(live.split('\n')); live.split('\n').filter(x => !a.has(x)).forEach(x => console.log('+ ' + nasc(x))); prima.split('\n').filter(x => !l.has(x)).forEach(x => console.log('- ' + nasc(x))); }
   if (process.env.AZIONE !== 'pubblica' || live === nuove) return;
   if (live !== prima) throw Error('Non pubblico: prima vanno unite a mano le differenze');
