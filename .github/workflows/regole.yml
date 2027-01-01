@@ -2,7 +2,7 @@ name: regole Firebase
 on:
   workflow_dispatch:
     inputs:
-      azione: { type: choice, options: [confronta, pubblica], default: confronta }
+      azione: { type: choice, options: [confronta, pubblica, pagina-prova, pagina], default: confronta }
 permissions: { contents: read, id-token: write }
 jobs:
   regole:
@@ -16,5 +16,5 @@ jobs:
           workload_identity_provider: projects/608137274712/locations/global/workloadIdentityPools/github/providers/github-actions
           service_account: notifier@travel-with-family-and-friends.iam.gserviceaccount.com
           token_format: access_token
-      - run: node notify/regole.js
+      - run: node notify/${{ startsWith(inputs.azione, 'pagina') && 'pagina' || 'regole' }}.js
         env: { ACCESS_TOKEN: '${{ steps.auth.outputs.access_token }}', AZIONE: '${{ inputs.azione }}' }
