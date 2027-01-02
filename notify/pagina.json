@@ -3,6 +3,10 @@
   {
    "glob": "/i/**",
    "path": "/index.html"
+  },
+  {
+   "glob": "/c/**",
+   "path": "/cordata.html"
   }
  ],
  "headers": [
