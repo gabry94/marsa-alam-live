@@ -152,11 +152,38 @@ service cloud.firestore {
       return dOld().own == uid() && onlyChanged(['m', 'bl', 'own']) && dDiff().addedKeys().size() == 0 && dDiff().changedKeys().size() == 0
         && dNew().own in dNew().m && dNew().bl is list && dNew().bl.size() <= 50;
     }
+    // Opere comuni: ognuno aggiunge solo la propria parte, il totale deve tornare e c'è un tetto a testa per settimana
+    function dOra() { return request.time.toMillis(); }
+    function dSett() { return math.floor((math.floor(dOra() / 86400000) + 3) / 7); }
+    function dAdesso(t) { return t is int && t >= dOra() - 600000 && t <= dOra() + 600000; }
+    function dBase(f) { return [10000, 25000, 50000, 90000, 150000][f]; }
+    function dCosto(f, c) { return f > 4 ? c == 1 : (c is int && c >= 2 * dBase(f) && (c == 2 * dBase(f) || c <= dBase(f) * dOld().m.size())); }
+    function dQuota(o, n, p, e) {
+      return o.f < 5 && n.f == o.f && n.c == o.c && o.st == 0 && n.t > o.t && n.t <= o.c && n.q.diff(o.q).affectedKeys().hasOnly([uid()])
+        && e.keys().hasOnly(['a', 'w', 's', 'ts']) && e.ts is int && e.a == p.a + n.t - o.t && e.w == dSett() && e.s == (p.w == e.w ? p.s : 0) + n.t - o.t && e.s * 2 <= dBase(o.f) * 3
+        && (n.t == o.c ? dAdesso(n.st) : n.st == 0);
+    }
+    function dAvanza(o, n) { return o.f < 5 && o.st > 0 && dOra() >= o.st + [4, 8, 12, 18, 24][o.f] * 3600000 && n.f == o.f + 1 && n.t == 0 && n.st == 0 && n.q == o.q && dCosto(n.f, n.c); }
+    function dPorto(o, n) {
+      return n.keys().hasOnly(['f', 'c', 't', 'st', 'q']) && n.t is int && (o == null ? (n.f == 0 && n.t == 0 && n.st == 0 && n.q == {} && dCosto(0, n.c))
+        : (dAvanza(o, n) || dQuota(o, n, o.q.get(uid(), {'a': 0, 'w': 0, 's': 0}), n.q.get(uid(), {}))));
+    }
+    function dViaggio(o, n) {
+      return n.keys().hasOnly(['w', 'st', 'n', 'p', 'pr']) && (
+        ((o == null || o.w < dSett()) && n.w == dSett() && n.st == 0 && n.p == {} && dInt(n.n, 12, 120) && n.pr == (o == null ? {} : {'w': o.w, 'st': o.st, 'p': o.p}))
+        || (o != null && n.w == o.w && n.n == o.n && n.pr == o.pr && o.st == 0 && n.p.diff(o.p).affectedKeys().hasOnly([uid()]) && uid() in n.p
+          && n.p[uid()].keys().hasOnly(['b', 'g', 'o', 'ts']) && dInt(n.p[uid()].b, 0, 1) && dInt(n.p[uid()].g, 0, 1) && dInt(n.p[uid()].o, 0, 12) && n.p[uid()].ts is int && (n.st == 0 || (n.p.size() > 1 && dAdesso(n.st)))));
+    }
+    function dOpera() {
+      let o = dOld().get('op', {}); let n = dNew().op;
+      return uid() in dOld().m && onlyChanged(['op']) && n.keys().hasOnly(['porto', 'sped'])
+        && (n.diff(o).affectedKeys().hasOnly(['porto']) ? dPorto(o.get('porto', null), n.porto) : (n.diff(o).affectedKeys().hasOnly(['sped']) && dViaggio(o.get('sped', null), n.sped)));
+    }
     match /d_groups/{code} {
       allow get: if signedIn();
       allow create: if signedIn() && code.matches('^[A-Z2-9]{6}$') && dNew().keys().hasOnly(['n', 'own', 'ts', 'bl', 'm']) && dNome(dNew().n) && dNew().own == uid()
         && dNew().ts is int && dNew().bl is list && dNew().bl.size() == 0 && dNew().m is map && dNew().m.keys().hasOnly([uid()]) && dMe(dNew().m[uid()]);
-      allow update: if signedIn() && (dSelf() || dBoss());
+      allow update: if signedIn() && (dSelf() || dBoss() || dOpera());
       allow delete: if signedIn() && dOld().own == uid() && dOld().m.size() <= 1;
       // ospiti in arrivo: al massimo 3 in attesa per ogni coppia di diving
       match /box/{id} {

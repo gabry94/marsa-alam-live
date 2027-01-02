@@ -131,6 +131,73 @@ service cloud.firestore {
       }
     }
 
+    // ---------------------------------------------------------------- Rifugio Tycoon
+    // Giocatori anonimi. Vedono una cordata solo se ne conoscono il codice; ognuno scrive solo la propria scheda.
+    function rOld() { return resource.data; }
+    function rNew() { return request.resource.data; }
+    function rCam(k) { return rNew().diff(rOld()).affectedKeys().hasOnly(k); }
+    function rLuogo(s) { return s in ['alpi', 'dolo', 'lofoten', 'ande', 'kenya', 'himalaya']; }
+    function rNome(n, mx) { return n is string && n.size() >= 3 && n.size() <= mx && n.matches("^[A-Za-zÀ-ÖØ-öø-ÿ0-9 '’.-]+$"); }
+    function rInt(v, a, b) { return v is int && v >= a && v <= b; }
+    function rMe(d) {
+      return d.keys().hasOnly(['n', 'b', 'l', 's', 'st', 'sq', 'msg', 'mt', 'ts', 'da']) && d.keys().hasAll(['n', 'b', 'l', 's', 'st', 'sq', 'ts'])
+        && rNome(d.n, 18) && d.b is string && d.b.matches('^[0-7]-[0-7]$') && rInt(d.l, 1, 12) && rLuogo(d.s) && rInt(d.st, 0, 3) && rInt(d.sq, 0, 24)
+        && rInt(d.msg, -1, 20) && d.mt is int && d.ts is int && (!('da' in d) || (d.da is string && d.da.size() <= 64));
+    }
+    function rDiff() { return rNew().m.diff(rOld().m); }
+    function rSelf() {
+      return rCam(['m']) && rDiff().affectedKeys().hasOnly([request.auth.uid])
+        && (!(request.auth.uid in rNew().m) || (rMe(rNew().m[request.auth.uid]) && (request.auth.uid in rOld().m || (rOld().m.size() < 12 && !(request.auth.uid in rOld().bl)))));
+    }
+    function rBoss() {
+      return rOld().own == request.auth.uid && rCam(['m', 'bl', 'own']) && rDiff().addedKeys().size() == 0 && rDiff().changedKeys().size() == 0
+        && rNew().own in rNew().m && rNew().bl is list && rNew().bl.size() <= 50;
+    }
+    // Alta Via: ognuno aggiunge solo la propria parte, il totale deve tornare e c'è un tetto a testa per settimana
+    function rOra() { return request.time.toMillis(); }
+    function rSett() { return math.floor((math.floor(rOra() / 86400000) + 3) / 7); }
+    function rAdesso(t) { return t is int && t >= rOra() - 600000 && t <= rOra() + 600000; }
+    function rBase(f) { return [8000, 20000, 40000, 75000, 130000][f]; }
+    function rCosto(f, c) { return f > 4 ? c == 1 : (c is int && c >= 2 * rBase(f) && (c == 2 * rBase(f) || c <= rBase(f) * rOld().m.size())); }
+    function rQuota(o, n, p, e) {
+      return o.f < 5 && n.f == o.f && n.c == o.c && o.st == 0 && n.t > o.t && n.t <= o.c && n.q.diff(o.q).affectedKeys().hasOnly([request.auth.uid])
+        && e.keys().hasOnly(['a', 'w', 's', 'ts']) && e.ts is int && e.a == p.a + n.t - o.t && e.w == rSett() && e.s == (p.w == e.w ? p.s : 0) + n.t - o.t && e.s * 2 <= rBase(o.f) * 3
+        && (n.t == o.c ? rAdesso(n.st) : n.st == 0);
+    }
+    function rAvanza(o, n) { return o.f < 5 && o.st > 0 && rOra() >= o.st + [3, 6, 10, 14, 20][o.f] * 3600000 && n.f == o.f + 1 && n.t == 0 && n.st == 0 && n.q == o.q && rCosto(n.f, n.c); }
+    function rVia(o, n) {
+      return n.keys().hasOnly(['f', 'c', 't', 'st', 'q']) && n.t is int && (o == null ? (n.f == 0 && n.t == 0 && n.st == 0 && n.q == {} && rCosto(0, n.c))
+        : (rAvanza(o, n) || rQuota(o, n, o.q.get(request.auth.uid, {'a': 0, 'w': 0, 's': 0}), n.q.get(request.auth.uid, {}))));
+    }
+    match /r_groups/{code} {
+      allow get: if request.auth != null;
+      allow create: if request.auth != null && code.matches('^[A-Z2-9]{6}$') && rNew().keys().hasOnly(['n', 'own', 'ts', 'bl', 'm']) && rNome(rNew().n, 24) && rNew().own == request.auth.uid
+        && rNew().ts is int && rNew().bl is list && rNew().bl.size() == 0 && rNew().m is map && rNew().m.keys().hasOnly([request.auth.uid]) && rMe(rNew().m[request.auth.uid]);
+      allow update: if request.auth != null && (rSelf() || rBoss()
+        || (request.auth.uid in rOld().m && rCam(['op']) && rNew().op.keys().hasOnly(['via']) && rVia(rOld().get('op', {}).get('via', null), rNew().op.via)));
+      allow delete: if request.auth != null && rOld().own == request.auth.uid && rOld().m.size() <= 1;
+      // soccorsi prestati: al massimo 3 avvisi in attesa per ogni coppia di rifugi
+      match /box/{id} {
+        allow read, delete: if request.auth != null && resource.data.t == request.auth.uid;
+        allow create: if request.auth != null && rNew().keys().hasOnly(['f', 't', 'k', 'n', 's', 'ts']) && rNew().f == request.auth.uid && rNew().t is string && rNew().t != request.auth.uid
+          && id in [request.auth.uid + '_' + rNew().t + '_0', request.auth.uid + '_' + rNew().t + '_1', request.auth.uid + '_' + rNew().t + '_2'] && rNew().k == 's' && rInt(rNew().n, 1, 9) && rLuogo(rNew().s) && rNew().ts is int
+          && get(/databases/$(database)/documents/r_groups/$(code)).data.m.keys().hasAll([request.auth.uid, rNew().t]);
+      }
+    }
+    // Link di invito: lo crea solo chi è nella cordata, vale al massimo 7 giorni, lo annulla chi l'ha fatto o il capocordata
+    match /r_inv/{id} {
+      allow get: if request.auth != null && (resource.data.exp > request.time.toMillis() || resource.data.by == request.auth.uid);
+      allow create: if request.auth != null && id.matches('^[A-Z2-9]{12}$') && rNew().keys().hasOnly(['g', 'by', 'exp']) && rNew().by == request.auth.uid && rNew().g is string && rNew().g.matches('^[A-Z2-9]{6}$')
+        && rNew().exp is int && rNew().exp > request.time.toMillis() && rNew().exp <= request.time.toMillis() + 608400000
+        && request.auth.uid in get(/databases/$(database)/documents/r_groups/$(rNew().g)).data.m;
+      allow delete: if request.auth != null && (resource.data.by == request.auth.uid || get(/databases/$(database)/documents/r_groups/$(resource.data.g)).data.own == request.auth.uid);
+    }
+    // Segnalazioni: si leggono solo dalla console
+    match /r_reports/{id} {
+      allow create: if request.auth != null && rNew().keys().hasOnly(['by', 'on', 'g', 'n', 'y', 'ts']) && rNew().by == request.auth.uid && rNew().on is string && rNew().on.size() <= 64
+        && rNew().g is string && rNew().g.size() <= 6 && rNew().n is string && rNew().n.size() <= 24 && rNew().y in ['nome', 'comportamento', 'altro'] && rNew().ts is int;
+    }
+
     // ---------------------------------------------------------------- Diving Tycoon
     // Giocatori anonimi. Vedono un gruppo solo se ne conoscono il codice; ognuno scrive solo la propria scheda.
     function dSea(s) { return s in ['rosso', 'med', 'mald', 'gala', 'isl']; }
